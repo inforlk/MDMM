@@ -154,7 +154,7 @@ Suspects or Elektron.
 
 - [joelanders](https://github.com/joelanders/gearmulator-md-mm): Machinedrum and Monomachine emulation.
 - [The Usual Suspects](https://github.com/dsp56300/gearmulator) and contributors: Gearmulator and the DSP56300 emulator.
-- The changes in this fork were written with Claude Code.
+- **Metcha**: maintainer of this fork. The changes were written with Claude Code.
 
 [GPL-3.0](LICENSE.md), like the original. Not affiliated with or endorsed by Elektron, joelanders
 or The Usual Suspects. Elektron, Machinedrum and Monomachine are used
