@@ -136,6 +136,9 @@ namespace mdJucePlugin
 		md::MachineModel getModel() const;
 		void createLcd();
 		// Turns the knob behind an LCD target. _fine: the tempo by tenths.
+		// A double click: the control goes to its default value.
+		void resetPanelControl(const lcdInteraction::State& _state, unsigned _target);
+		void resetKnob(md::PanelEncoder _encoder);
 		void turnLcdTarget(unsigned _target, int _steps, bool _fine);
 		void updateLcdInteractionState();
 		std::optional<unsigned> lcdTargetAt(const Rml::Event& _event) const;
@@ -175,6 +178,7 @@ namespace mdJucePlugin
 		bool keyPressed(const juce::KeyPress& _key, juce::Component*) override;
 		bool keyStateChanged(bool _isKeyDown, juce::Component*) override;
 		bool panelKeyboardAllowed();
+		std::optional<computerKeyboard::Target> panelKeyTarget(int _keyCode, int _nativeKeyCode) const;
 		void refreshKeyboardFeedback(const std::string& id);
 		bool setPanelKey(int _keyCode, bool _pressed, int _nativeKeyCode = -1, bool _repeat = false);
 		bool releaseInactivePanelKeys(juce::ModifierKeys _modifiers, int _releasedNativeKeyCode = -1);
@@ -255,10 +259,8 @@ namespace mdJucePlugin
 		std::optional<unsigned> m_lcdHoverEncoder;
 		std::optional<unsigned> m_lcdWheelEncoder;
 		lcdInteraction::DragGesture m_lcdDragGesture;
-		Rml::Vector2f m_lcdPressPosition;
-		bool m_lcdPressMoved = false;
-		bool m_lcdDoublePress = false;
-		std::optional<unsigned> m_lcdClickedTarget;
+		lcdInteraction::DoubleClick m_lcdDoubleClick;
+		std::array<lcdInteraction::DoubleClick, 10> m_knobDoubleClicks;	// indexed by md::PanelEncoder
 		int m_lcdFineTempo = 0;	// tenths of a bpm
 		uint32_t m_lcdFineTempoMs = 0;
 		lcdInteraction::DetentAccumulator m_lcdWheelAccumulator;
@@ -286,6 +288,8 @@ namespace mdJucePlugin
 		};
 		std::vector<KeyboardPanelKey> m_keyboardPanelKeys;
 		bool m_computerKeyboardEnabled = false;	// see computerKeyboard::configKey
+		bool m_navigationKeysEnabled = false;	// see computerKeyboard::navigationConfigKey
+		bool m_escapeUsed = false;	// Escape let go of something and is still down
 		juceRmlUi::ElemButton* m_patternBankButton = nullptr;
 		std::optional<md::PanelPacket> m_patternBankPacket;
 		Rml::Element* m_panelGestureElement = nullptr;

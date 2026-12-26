@@ -1780,10 +1780,20 @@ namespace mdJucePlugin
 	void SequencerView::beginEdit(const int _param, std::vector<Model::PlanRow> _plan)
 	{
 		m_editParam = _param;
+		m_dragLast.reset();
+		m_dragValue = 0;
 		m_plan = std::move(_plan);
 		m_sent.clear();
 		for(const auto& row : m_plan)
 			m_sent.push_back(row.kit >= 0 ? std::vector<int>{row.kit} : row.start);
+	}
+
+	void SequencerView::dragEdit(const float _position, const float _start, const float _perPixel, const bool _fine)
+	{
+		// Added up move by move, so pressing or letting go of the fine key does not make the value jump.
+		m_dragValue += (_position - m_dragLast.value_or(_start)) * _perPixel / (_fine ? 4.0f : 1.0f);
+		m_dragLast = _position;
+		applyEdit(static_cast<int>(std::lround(m_dragValue)));
 	}
 
 	void SequencerView::applyEdit(const int _delta)
@@ -1824,7 +1834,8 @@ namespace mdJucePlugin
 		if(m_gesture == Gesture::None || !pointerToBoard(_event, x, y))
 			return;
 		_event.StopPropagation();
-		const auto fine = juceRmlUi::helper::getKeyModShift(_event);
+		const auto shift = juceRmlUi::helper::getKeyModShift(_event);
+		const auto fine = shift || juceRmlUi::helper::getKeyModCommand(_event) || juceRmlUi::helper::getKeyModCtrl(_event);
 
 		switch(m_gesture)
 		{
@@ -1837,21 +1848,19 @@ namespace mdJucePlugin
 			break;
 		case Gesture::Slider:
 		{
-			// Across, the slider's width is the whole range.
-			const auto delta = (x - m_downX) / Model::g_sliderWidth * Model::g_maxValue / (fine ? 4.0f : 1.0f);
-			if(!m_moved && std::abs(x - m_downX) < 2.0f)
+			// The slider's width is the whole range, across or up.
+			if(!m_moved && std::hypot(x - m_downX, y - m_downY) < 2.0f)
 				return;
 			m_moved = true;
-			applyEdit(static_cast<int>(std::lround(delta)));
+			dragEdit(x - y, m_downX - m_downY, Model::g_maxValue / Model::g_sliderWidth, fine);
 			break;
 		}
 		case Gesture::Lane:
 		{
-			const auto delta = (m_downY - y) / m_model.laneTravel() * Model::g_maxValue / (fine ? 4.0f : 1.0f);
 			if(!m_moved && std::abs(m_downY - y) < 2.0f)
 				return;
 			m_moved = true;
-			applyEdit(static_cast<int>(std::lround(delta)));
+			dragEdit(-y, -m_downY, Model::g_maxValue / m_model.laneTravel(), fine);
 			break;
 		}
 		case Gesture::Note:
@@ -1900,9 +1909,10 @@ namespace mdJucePlugin
 		case Gesture::Value:
 		{
 			// Swing a percent, accent a level, the tempo a bpm per step; shift, a tenth of a bpm.
-			const auto perStep = Model::g_lengthDrag * (fine && m_valueKind != HitKind::Tempo ? 4.0f : 1.0f);
+			const auto tenths = m_valueKind == HitKind::Tempo && shift;
+			const auto perStep = Model::g_lengthDrag * (fine && !tenths ? 4.0f : 1.0f);
 			auto delta = static_cast<int>(std::lround((m_downY - y) / perStep));
-			if(m_valueKind == HitKind::Tempo && !fine)
+			if(m_valueKind == HitKind::Tempo && !tenths)
 				delta *= 10;
 			const auto value = m_valueKind == HitKind::Swing ? std::clamp(m_valueStart + delta, 50, 80)
 				: m_valueKind == HitKind::Accent ? std::clamp(m_valueStart + delta, 0, 15)

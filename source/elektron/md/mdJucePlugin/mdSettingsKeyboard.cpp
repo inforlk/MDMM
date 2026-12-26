@@ -95,6 +95,10 @@ namespace mdJucePlugin
 				refreshSwitchNote();
 			}, computerKeyboard::defaultEnabled(standalone));
 
+		createToggleButton(_root, "btNavigationKeys", m_editor.getProcessor().getConfig(),
+			computerKeyboard::navigationConfigKey, [this](bool) { m_editor.applyComputerKeyboard(); },
+			computerKeyboard::navigationDefault);
+
 		if(auto* const clearAll = juceRmlUi::helper::findChild(_root, "btComputerKeyboardClearAll", false))
 		{
 			juceRmlUi::EventListener::Add(clearAll, Rml::EventId::Click, [this](Rml::Event& _event)

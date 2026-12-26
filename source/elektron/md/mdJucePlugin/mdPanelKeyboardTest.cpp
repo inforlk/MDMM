@@ -105,6 +105,8 @@ int main()
 		processor.setForceSoftwareRendererForSession(true);
 		// This processor is not the standalone wrapper, where the keyboard starts switched on.
 		processor.getConfig().setValue(mdJucePlugin::computerKeyboard::pluginConfigKey, true);
+		// The learned keys first; the arrows, Enter and Escape have their own part at the end.
+		processor.getConfig().setValue(mdJucePlugin::computerKeyboard::navigationConfigKey, false);
 		auto& state = static_cast<mdJucePlugin::PluginEditorState&>(processor.getOrCreateEditorState());
 		auto* editor = dynamic_cast<mdJucePlugin::Editor*>(state.getEditor());
 		require(editor != nullptr, "editor missing");
@@ -827,6 +829,11 @@ int main()
 		processor.getConfig().setValue(mdJucePlugin::computerKeyboard::pluginConfigKey, true);
 		editor->applyComputerKeyboard();
 		// Real AppKit key events last: afterwards synthetic presses carry the last native key code.
+		const auto expectPackets = [&](std::initializer_list<md::PanelPacket> packets, const char* message)
+		{
+			require(capture.drain() == std::vector<md::PanelPacket>(packets), message);
+		};
+
 #if JUCE_MAC
 		phase = "native trig hold with presentation polling";
 		const auto nativeKey = [&](unsigned short code, char character, bool down, bool repeat = false)
@@ -834,11 +841,6 @@ int main()
 			mdJucePlugin::sendTestPanelKey(peer->getNativeHandle(), code, character, down, repeat);
 		};
 		const auto poll = [&] { mdJucePlugin::EditorIdentityTestAccess::poll(*editor, 0); };
-		const auto expectPackets = [&](std::initializer_list<md::PanelPacket> packets, const char* message)
-		{
-			require(capture.drain() == std::vector<md::PanelPacket>(packets), message);
-		};
-
 		nativeKey(18, '1', true); // macOS virtual key for the number-row 1.
 		expectPackets({{0x20, 0x01}}, "native trig press did not reach the panel");
 		feedback("trigKey0", true);
@@ -882,6 +884,40 @@ int main()
 		for(int key : {int('1'), int('Q'), int('9'), int('K'), functionKey})
 			require(!peer->handleKeyPress(juce::KeyPress(key, juce::ModifierKeys(), 0)), "an empty map took a key");
 		require(capture.drain().empty(), "an empty map pressed a panel button");
+		noKeyboardFeedback();
+
+		// The arrows, Enter and Escape need no learning, also with the learned keys switched off.
+		phase = "navigation keys";
+		processor.getConfig().setValue(mdJucePlugin::computerKeyboard::pluginConfigKey, false);
+		processor.getConfig().setValue(mdJucePlugin::computerKeyboard::navigationConfigKey, true);
+		editor->applyComputerKeyboard();
+		mdJucePlugin::EditorIdentityTestAccess::poll(*editor, 0);	// sees that the last Escape is up
+		for(const auto& [key, control] : {std::pair{juce::KeyPress::leftKey, md::PanelControl::Left},
+			std::pair{juce::KeyPress::rightKey, md::PanelControl::Right}, std::pair{juce::KeyPress::upKey, md::PanelControl::Up},
+			std::pair{juce::KeyPress::downKey, md::PanelControl::Down}, std::pair{juce::KeyPress::returnKey, md::PanelControl::Enter},
+			std::pair{juce::KeyPress::escapeKey, md::PanelControl::Exit}})
+		{
+			const auto packet = *md::panelPacket(model, control);
+			require(peer->handleKeyPress(juce::KeyPress(key, juce::ModifierKeys(), 0)), "a navigation key was not used");
+			expectPackets({{packet.row, packet.mask}}, "a navigation key pressed the wrong button");
+			require(peer->handleKeyPress(juce::KeyPress(key, juce::ModifierKeys(), 0)), "a repeat went to the host");
+			expectPackets({}, "a repeat pressed the button again");
+			mdJucePlugin::EditorIdentityTestAccess::release(*editor, key);
+			expectPackets({{packet.row, 0}}, "a navigation key was not let go");
+		}
+		require(!peer->handleKeyPress(juce::KeyPress(juce::KeyPress::spaceKey)), "another key was taken from the host");
+		// An Escape that lets go of something is not EXIT as well.
+		peer->handleKeyPress(juce::KeyPress(juce::KeyPress::upKey));
+		capture.drain();
+		peer->handleKeyPress(juce::KeyPress(juce::KeyPress::escapeKey));
+		peer->handleKeyPress(juce::KeyPress(juce::KeyPress::escapeKey));
+		const auto up = *md::panelPacket(model, md::PanelControl::Up);
+		expectPackets({{up.row, 0}}, "Escape did more than let go of the held key");
+		editor->showSettings(true);
+		peer->handleKeyPress(juce::KeyPress(juce::KeyPress::escapeKey));
+		require(!editor->settingsOpened(), "Escape did not close settings");
+		peer->handleKeyPress(juce::KeyPress(juce::KeyPress::escapeKey));
+		expectPackets({}, "the Escape that closed settings reached the panel");
 		noKeyboardFeedback();
 
 		panel->removeFromDesktop();

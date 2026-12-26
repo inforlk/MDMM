@@ -53,6 +53,11 @@ namespace mdJucePlugin::computerKeyboard
 		return _keyCode >= 'a' && _keyCode <= 'z' ? _keyCode - 'a' + 'A' : _keyCode;
 	}
 
+	// The arrows, Enter and Escape work the panel's arrows, ENTER/YES and EXIT/NO without being learned. The standalone
+	// app and the plug-ins share the switch.
+	inline constexpr const char* navigationConfigKey = "panelNavigationKeys";
+	inline constexpr bool navigationDefault = true;
+
 	// Whether a pressed key is the bound one. Native codes decide where both sides have one, so a Mac key
 	// still matches with Shift held; otherwise the JUCE key codes do.
 	bool matches(const Key& _bound, int _keyCode, int _nativeKeyCode);

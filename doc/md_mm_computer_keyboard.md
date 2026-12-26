@@ -5,6 +5,15 @@ first. In Settings > Computer Keyboard, press Learn next to a control and then t
 it, or use "Learn all in order" to go through a whole section. Keys are learned as this computer
 reports them, so any keyboard layout works and nothing is assumed about which keys you want.
 
+## Arrows, Enter and Escape
+
+These need no learning: the arrow keys work the panel's arrows, Enter is ENTER/YES and Escape is
+EXIT/NO, in the standalone apps and in plug-ins. "The arrow keys, Enter and Escape work the panel's
+arrows..." on the settings page switches them off. A key you learned for something else keeps your
+choice. While the panel window has keyboard focus, a DAW does not get these six keys. Escape first
+does its older jobs: it lets go of held panel inputs or closes what is open, and only otherwise is it
+EXIT.
+
 ## Where it works
 
 - It is on in the standalone apps. In plug-ins it starts off, because a DAW uses keys for its own
@@ -25,8 +34,8 @@ reports them, so any keyboard layout works and nothing is assumed about which ke
   layout may not match while Shift is held.
 - Keys you have not bound keep their usual job. Command and Control combinations stay with the
   system and the host.
-- Escape cannot be bound. It lets go of held panel inputs; with nothing held it works as before
-  (it closes settings, or goes to the host). While learning, it cancels learning.
+- Escape cannot be bound. It lets go of held panel inputs; with nothing held it closes settings or is
+  EXIT/NO, or goes to the host with the arrow keys switched off. While learning, it cancels learning.
 - A key drives one control, and a control has one key. Learning a key that is bound elsewhere moves
   it.
 - The data entry encoders' push switches can be bound. Turning encoders from the keyboard is not

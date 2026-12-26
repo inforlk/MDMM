@@ -9,6 +9,7 @@
 #include "juceRmlUi/rmlInterfaces.h"
 
 #include "RmlUi/Core/Context.h"
+#include "RmlUi/Core/ElementDocument.h"
 
 #include "mdLib/mdpanel.h"
 #include "synthLib/realtimeInstrumentation.h"
@@ -647,6 +648,30 @@ int main()
 		exerciseKnob(LayoutKind::Standard, g_levelTarget, md::PanelEncoder::Level, "level");
 		exerciseKnob(LayoutKind::Tempo, g_tempoTarget, model == md::MachineModel::Monomachine
 			? md::PanelEncoder::Level : md::PanelEncoder::SoundSelection, "tempo");
+
+		// The panel's own knobs: a drag turns them, two clicks in place turn nothing even if the hand shakes.
+		auto* const knob = editor->getDocument()->GetElementById("encA");
+		require(knob != nullptr, "no DATA ENTRY A knob");
+		const auto knobOffset = knob->GetAbsoluteOffset(Rml::BoxArea::Border);
+		const auto knobSize = knob->GetBox().GetSize(Rml::BoxArea::Border);
+		const Rml::Vector2i middle(static_cast<int>(knobOffset.x + knobSize.x * 0.5f),
+			static_cast<int>(knobOffset.y + knobSize.y * 0.5f));
+		instrumentation.reset();
+		context.ProcessMouseMove(middle.x, middle.y, 0);
+		context.ProcessMouseButtonDown(0, 0);
+		context.ProcessMouseMove(middle.x, middle.y - 5, 0);
+		context.ProcessMouseMove(middle.x, middle.y - 30, 0);
+		context.ProcessMouseButtonUp(0, 0);
+		require(requireOnlyEncoderInput(instrumentation, model, 0, "knob drag") != 0, "the knob ignored the drag");
+		context.ProcessMouseMove(middle.x + 10, middle.y, 0);
+		instrumentation.reset();
+		for(const auto shake : {0, 3})
+		{
+			context.ProcessMouseButtonDown(0, 0);
+			context.ProcessMouseMove(middle.x + 10, middle.y - shake, 0);
+			context.ProcessMouseButtonUp(0, 0);
+		}
+		requireNoPanelInput(instrumentation, "knob double click");
 
 		std::printf("%s LcdEditorPointerTest: PASS\n", product);
 		return 0;

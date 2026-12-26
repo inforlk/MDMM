@@ -103,7 +103,6 @@ namespace mdJucePlugin
 		// Arbitrary endless-knob value range; only per-move deltas are used.
 		constexpr float g_encoderRange = 100.0f;
 		constexpr int g_encoderBurstCap = 8;	// max ±1 events emitted per Change
-		constexpr float g_lcdClickTolerance = 4;	// pixels a press may move and still be a click
 		constexpr int g_presentationTimerId = 1;
 		constexpr int g_panelTimerId = 2;
 		constexpr int g_presentationTimerIntervalMilliseconds = 16;
@@ -485,9 +484,7 @@ namespace mdJucePlugin
 				if(!target)
 					return;
 				const auto mouse = juceRmlUi::helper::getMousePos(_event);
-				m_lcdPressMoved = false;
-				m_lcdDoublePress = false;
-				m_lcdPressPosition = mouse;
+				m_lcdDoubleClick.press(mouse.x, mouse.y);
 				(void)m_lcdDragGesture.begin(*m_lcdInteractionState, *target,
 					mouse.x, mouse.y);
 				// RmlUi arms its drag source only after mousedown propagation completes.
@@ -502,8 +499,8 @@ namespace mdJucePlugin
 					return;
 				}
 				const auto mouse = juceRmlUi::helper::getMousePos(_event);
-				m_lcdPressMoved |= (mouse - m_lcdPressPosition).SquaredMagnitude() > g_lcdClickTolerance * g_lcdClickTolerance;
-				if(m_lcdDoublePress && !m_lcdPressMoved)
+				m_lcdDoubleClick.move(mouse.x, mouse.y);
+				if(m_lcdDoubleClick.holdsBack())
 					return;
 				const auto percent = getProcessor().getConfig().getIntValue(
 					"panelEncoderSpeedPercent", 100);
@@ -536,23 +533,14 @@ namespace mdJucePlugin
 					turnLcdTarget(*target, steps, juceRmlUi::helper::getKeyModShift(_event));
 				_event.StopPropagation();
 			});
-		// RmlUi calls two quick presses in one place a double click, also when they drag. Only two that stay in place
-		// count here, so the value goes back when the second one is released.
 		juceRmlUi::EventListener::Add(m_lcdCanvas, Rml::EventId::Dblclick,
-			[this](Rml::Event& _event)
-			{
-				const auto target = lcdTargetAt(_event);
-				m_lcdDoublePress = target && m_lcdClickedTarget == target;
-			});
+			[this](Rml::Event& _event) { m_lcdDoubleClick.second(lcdTargetAt(_event)); });
 		juceRmlUi::EventListener::Add(m_lcdCanvas, Rml::EventId::Mouseup,
 			[this](Rml::Event&)
 			{
-				const auto target = m_lcdPressMoved ? std::nullopt : m_lcdDragGesture.encoder();
-				if(target && m_lcdDoublePress && m_lcdInteractionState)
-					(void)dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).resetLcdControl(
-						*m_lcdInteractionState, m_frontPanelSnapshot, *target);
-				m_lcdClickedTarget = m_lcdDoublePress ? std::nullopt : target;
-				m_lcdDoublePress = false;
+				const auto target = m_lcdDragGesture.encoder();
+				if(m_lcdDoubleClick.release(target) && m_lcdInteractionState)
+					resetPanelControl(*m_lcdInteractionState, *target);
 			});
 		m_lcdCanvas->repaint();
 
@@ -561,6 +549,36 @@ namespace mdJucePlugin
 		startTimer(g_presentationTimerId,
 			g_presentationTimerIntervalMilliseconds);
 		startTimer(g_panelTimerId, g_panelTimerIntervalMilliseconds);
+	}
+
+	void Editor::resetPanelControl(const lcdInteraction::State& _state, const unsigned _target)
+	{
+		// With a key held the machine means something else, such as the held trig's lock.
+		for(uint8_t row = 0x20; row <= 0x26; ++row)
+			if(m_panelRows.combined(row).mask != 0)
+				return;
+		(void)dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).resetLcdControl(_state, m_frontPanelSnapshot, _target);
+	}
+
+	void Editor::resetKnob(const md::PanelEncoder _encoder)
+	{
+		using namespace lcdInteraction;
+		// Whatever the LCD shows, also with its own mouse control switched off.
+		auto state = classify(m_frontPanelSnapshot, getModel());
+		if(!state)
+			return;
+		const auto tempo = state->layout == LayoutKind::Tempo;
+		const auto tempoKnob = getModel() == md::MachineModel::Monomachine ? md::PanelEncoder::Level
+			: md::PanelEncoder::SoundSelection;
+		if(tempo && _encoder == tempoKnob)
+			resetPanelControl(*state, g_tempoTarget);
+		else if(_encoder == md::PanelEncoder::Level && !tempo)
+		{
+			state->activeEncoderMask |= 1u << g_levelTarget;	// the knob works on pages that do not show the level
+			resetPanelControl(*state, g_levelTarget);
+		}
+		else if(_encoder <= md::PanelEncoder::DataEntryH)
+			resetPanelControl(*state, static_cast<unsigned>(_encoder));
 	}
 
 	void Editor::turnLcdTarget(const unsigned _target, const int _steps, const bool _fine)
@@ -710,6 +728,8 @@ namespace mdJucePlugin
 		const auto standalone = isStandalone();
 		m_computerKeyboardEnabled = getProcessor().getConfig().getBoolValue(
 			computerKeyboard::configKey(standalone), computerKeyboard::defaultEnabled(standalone));
+		m_navigationKeysEnabled = getProcessor().getConfig().getBoolValue(
+			computerKeyboard::navigationConfigKey, computerKeyboard::navigationDefault);
 		// Switched off: the presentation timer's reconciliation lets go of held keys.
 	}
 
@@ -1096,6 +1116,7 @@ namespace mdJucePlugin
 			&& (_focusedComponent == panel || panel->isParentOf(_focusedComponent)))
 			return;
 
+		m_escapeUsed = false;
 		cancelPanelInputGestures();
 	}
 
@@ -1118,7 +1139,7 @@ namespace mdJucePlugin
 	bool Editor::panelKeyboardAllowed()
 	{
 		auto* const panel = getRmlComponent();
-		if(!m_computerKeyboardEnabled || !panel || settingsOpened()
+		if((!m_computerKeyboardEnabled && !m_navigationKeysEnabled) || !panel || settingsOpened()
 			|| panel->isCurrentlyBlockedByAnotherModalComponent())
 			return false;
 
@@ -1129,6 +1150,30 @@ namespace mdJucePlugin
 				return false;
 
 		return true;
+	}
+
+	namespace
+	{
+		std::optional<computerKeyboard::Target> navigationTarget(const int _keyCode)
+		{
+			using Target = computerKeyboard::Target;
+			if(_keyCode == juce::KeyPress::upKey) return Target::button(md::PanelControl::Up);
+			if(_keyCode == juce::KeyPress::downKey) return Target::button(md::PanelControl::Down);
+			if(_keyCode == juce::KeyPress::leftKey) return Target::button(md::PanelControl::Left);
+			if(_keyCode == juce::KeyPress::rightKey) return Target::button(md::PanelControl::Right);
+			if(_keyCode == juce::KeyPress::returnKey) return Target::button(md::PanelControl::Enter);
+			if(_keyCode == juce::KeyPress::escapeKey) return Target::button(md::PanelControl::Exit);
+			return {};
+		}
+	}
+
+	// What a key works on the panel: the user's own keys first, then the arrows, Enter and Escape.
+	std::optional<computerKeyboard::Target> Editor::panelKeyTarget(const int _keyCode, const int _nativeKeyCode) const
+	{
+		if(m_computerKeyboardEnabled)
+			if(const auto target = getComputerKeyboard().find(_keyCode, _nativeKeyCode))
+				return target;
+		return m_navigationKeysEnabled ? navigationTarget(_keyCode) : std::nullopt;
 	}
 
 	computerKeyboard::Map& Editor::getComputerKeyboard() const
@@ -1177,12 +1222,16 @@ namespace mdJucePlugin
 		};
 		const auto binding = [&]() -> std::string
 		{
-			const auto target = keys.find(_key.getKeyCode(), nativeKeyCode);
+			auto target = panelKeyTarget(_key.getKeyCode(), nativeKeyCode);
+			if(!target)	// a key learned while the switch is off
+				target = keys.find(_key.getKeyCode(), nativeKeyCode);
 			return target ? computerKeyTargetLabel(*target) : std::string("not bound");
 		};
 
 		if(!panelKeyboardAllowed())
 		{
+			// An Escape that closes something must not go on to be EXIT while it stays down.
+			m_escapeUsed |= escape;
 			// The settings page shows what the key would do, so it doubles as a key tester.
 			if(settingsOpened() && !reserved && !escape)
 				describe(binding() + (m_computerKeyboardEnabled ? "" : " (the computer keyboard is switched off here)"));
@@ -1191,11 +1240,21 @@ namespace mdJucePlugin
 		// Cancel before the base editor's Rml listener sees Escape. With no hold, Escape goes on as usual.
 		if(escape)
 		{
+			if(m_escapeUsed)
+				return true;	// the system repeats a key that stays down
+			const bool heldAsExit = m_keyboardPanelKeys.size() == 1
+				&& m_keyboardPanelKeys.front().keyCode == juce::KeyPress::escapeKey;
+			if(heldAsExit)
+				return true;
 			if(m_keyboardPanelKeys.empty() && m_shiftPanelLatch.empty()
 				&& m_activePanelButtons.empty() && m_panelGesturePackets.empty()
 				&& !m_patternBankPacket && !m_encoderPress.active() && !m_lcdDragGesture.active() && m_panelSteps.empty())
-				return false;
+			{
+				// Nothing to let go of: Escape is the panel's EXIT/NO.
+				return !reserved && setPanelKey(_key.getKeyCode(), true, nativeKeyCode, repeat);
+			}
 			cancelPanelInputGestures();
+			m_escapeUsed = true;
 			return true;
 		}
 		if(reserved)
@@ -1265,7 +1324,7 @@ namespace mdJucePlugin
 		if(held != m_keyboardPanelKeys.end()) return true;
 
 		const auto model = getModel();
-		const auto target = getComputerKeyboard().find(keyCode, _nativeKeyCode);
+		const auto target = panelKeyTarget(keyCode, _nativeKeyCode);
 		if(!target) return false;
 		const auto packet = computerKeyboard::packetOf(model, *target);
 		if(!packet) return false;
@@ -1281,6 +1340,8 @@ namespace mdJucePlugin
 
 	bool Editor::releaseInactivePanelKeys(const juce::ModifierKeys, const int _releasedNativeKeyCode)
 	{
+		if(!juce::KeyPress::isKeyCurrentlyDown(juce::KeyPress::escapeKey))
+			m_escapeUsed = false;
 		if(m_keyboardPanelKeys.empty()) return false;
 		if(!panelKeyboardAllowed() || !getRmlComponent()->hasKeyboardFocus(true))
 		{
@@ -2684,6 +2745,28 @@ namespace mdJucePlugin
 					}
 				});
 		}
+		auto& click = m_knobDoubleClicks[static_cast<size_t>(_encoder)];
+		const auto id = static_cast<unsigned>(_encoder);
+		juceRmlUi::EventListener::Add(_knob, Rml::EventId::Mousedown, [&click](Rml::Event& _event)
+		{
+			const auto mouse = juceRmlUi::helper::getMousePos(_event);
+			click.press(mouse.x, mouse.y);
+		});
+		juceRmlUi::EventListener::Add(_knob, Rml::EventId::Drag, [&click](Rml::Event& _event)
+		{
+			const auto mouse = juceRmlUi::helper::getMousePos(_event);
+			click.move(mouse.x, mouse.y);
+		});
+		juceRmlUi::EventListener::Add(_knob, Rml::EventId::Dblclick,
+			[&click, id](Rml::Event&) { click.second(id); });
+		juceRmlUi::EventListener::Add(_knob, Rml::EventId::Mouseup, [this, &click, id, _encoder](Rml::Event& _event)
+		{
+			// Alt presses the knob's switch instead.
+			const auto counts = juceRmlUi::helper::getMouseButton(_event) == juceRmlUi::MouseButton::Left
+				&& !juceRmlUi::helper::getKeyModAlt(_event);
+			if(click.release(counts ? std::optional(id) : std::nullopt))
+				resetKnob(_encoder);
+		});
 		_knob->setMinValue(0.0f);
 		_knob->setMaxValue(g_encoderRange);
 		_knob->setEndless(true);
@@ -2715,6 +2798,9 @@ namespace mdJucePlugin
 			delta += g_encoderRange;
 
 		_last = v;
+
+		if(m_knobDoubleClicks[static_cast<size_t>(_encoder)].holdsBack())
+			return;
 
 		// accumulate fractional movement into whole detents
 		_accum += delta;

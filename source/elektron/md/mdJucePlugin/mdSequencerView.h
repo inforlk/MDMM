@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <optional>
 #include <vector>
 
 #include "mdSequencerModel.h"
@@ -116,6 +117,8 @@ namespace mdJucePlugin
 		void onScroll(Rml::Event& _event);
 		void setHover(const SequencerModel::Hit& _hit);
 		void beginEdit(int _param, std::vector<SequencerModel::PlanRow> _plan);
+		// The pointer's position and where it was pressed, in pixels along the direction that raises the value.
+		void dragEdit(float _position, float _start, float _perPixel, bool _fine);
 		void applyEdit(int _delta);
 		void submit(const md::RamEdit& _edit);
 		void repaint();
@@ -179,6 +182,8 @@ namespace mdJucePlugin
 		bool m_downAdd = false;
 		bool m_downRange = false;
 		std::vector<SequencerModel::Trig> m_sweepBase;
+		std::optional<float> m_dragLast;	// a slider's or lane's drag: where the pointer was, in pixels
+		float m_dragValue = 0;	// and how far the value has moved
 		int m_editParam = -1;
 		std::vector<SequencerModel::PlanRow> m_plan;
 		std::vector<std::vector<int>> m_sent;	// per plan row: the last value sent per step, or the kit's

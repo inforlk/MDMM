@@ -9,6 +9,11 @@
 	<settingsspacer1/>
 	<label>The keys are saved for this machine and shared by the standalone app and the plug-ins, in computerKeyboard_Monomachine.txt next to the roms folder. That file can be passed to someone with the same keyboard layout.</label>
 	<settingsspacer1/>
+	<div id="btNavigationKeys" class="settings-checkboxwithlabel">
+		<button id="button" class="settings-checkbox"/>
+		<label>The arrow keys, Enter and Escape work the panel's arrows, Enter/Yes and Exit/No</label>
+	</div>
+	<settingsspacer1/>
 	<div id="btComputerKeyboard" class="settings-checkboxwithlabel">
 		<button id="button" class="settings-checkbox"/>
 		<label id="computerKeyboardSwitchLabel">Use the computer keyboard</label>

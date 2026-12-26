@@ -31,6 +31,50 @@ namespace mdJucePlugin::lcdInteraction
 		double m_fraction = 0;
 	};
 
+	// Tells a double click from two quick drags in one place, which RmlUi also calls a double click. Presses that move
+	// more than a few pixels are drags. A second click holds its turns back, as its last pixels must not move the value.
+	class DoubleClick
+	{
+	public:
+		static constexpr double g_tolerance = 4;
+
+		void press(const double _x, const double _y)
+		{
+			m_x = _x;
+			m_y = _y;
+			m_moved = false;
+			m_second = false;
+		}
+		void move(const double _x, const double _y)
+		{
+			const auto x = _x - m_x;
+			const auto y = _y - m_y;
+			m_moved |= x * x + y * y > g_tolerance * g_tolerance;
+		}
+		// RmlUi's double click, which follows the second press.
+		void second(const std::optional<unsigned> _target)
+		{
+			m_second = _target && m_clicked == _target;
+		}
+		bool holdsBack() const { return m_second && !m_moved; }
+		// True if this release ends a double click. No target: the press did not count as a click.
+		bool release(const std::optional<unsigned> _target)
+		{
+			const auto clicked = m_moved ? std::nullopt : _target;
+			const auto result = m_second && clicked;
+			m_clicked = m_second ? std::nullopt : clicked;
+			m_second = false;
+			return result;
+		}
+
+	private:
+		double m_x = 0;
+		double m_y = 0;
+		bool m_moved = false;
+		bool m_second = false;
+		std::optional<unsigned> m_clicked;
+	};
+
 	class DragGesture
 	{
 	public:
