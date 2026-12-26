@@ -283,7 +283,7 @@ namespace synthLib
 	{
 		// Hosts save and load on their own thread, usually while audio is running. Without the lock, the device's state
 		// code and process() work on the same data at the same time
-		std::lock_guard lock(m_lock);
+		std::unique_lock lock(m_lock);
 
 		if(!m_device)
 			return false;
@@ -294,6 +294,13 @@ namespace synthLib
 		// What the host or the editor sent since the last process() call still waits in the queue, but it is part of
 		// the state already: a host that saves before it processes the plugin again would save without it
 		processMidiInEvents();
+
+		if(const auto encoder = m_device->captureState(_type))
+		{
+			// the rest works on a copy, let audio continue
+			lock.unlock();
+			return encoder(_state);
+		}
 
 		return m_device->getStateWithPendingMidi(_state, _type, m_midiIn);
 	}

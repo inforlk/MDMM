@@ -139,6 +139,9 @@ namespace md
 		m_dsp.getJit().setConfig(config);
 		m_dsp.getJit().preallocateBlockRuntimeData(
 			RealtimeJitBlockRuntimeDataReserve);
+		// Every DSP mode needs its own block chain. Creating one takes milliseconds, so do not leave that to the
+		// audio thread. The firmwares use 14 to 20 modes per DSP; a chain holds address space, so do not make spares.
+		m_dsp.getJit().preallocateChains(16);
 
 		const TWord fillEnd = std::min<TWord>(g_trapFillEnd, m_memory.sizeP());
 		for(TWord i = 0; i < fillEnd; ++i)

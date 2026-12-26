@@ -95,6 +95,7 @@ namespace md
 		float getSamplerate() const override;
 		bool isValid() const override;
 		bool getState(std::vector<uint8_t>& _state, synthLib::StateType _type) override;
+		StateEncoder captureState(synthLib::StateType _type) override;
 		bool setState(const std::vector<uint8_t>& _state, synthLib::StateType _type) override;
 		bool supportsStateTransactions() const override { return true; }
 		std::unique_ptr<synthLib::Device::StateTransaction> beginStateTransaction(
@@ -283,6 +284,10 @@ namespace md
 		std::unique_ptr<Hardware> m_hardware;
 		std::unique_ptr<PreparedState> m_deferredPreparedState;
 		std::shared_ptr<const std::vector<uint8_t>> m_requestedState;
+		// copy of the Machinedrum ROM for the encoders that captureState() returns
+		std::shared_ptr<const std::vector<uint8_t>> m_romBaseline;
+		uint64_t m_romBaselineFingerprint = 0;
+		void updateRomBaseline(const Hardware& _hardware);
 		synthLib::StateType m_requestedStateType = synthLib::StateTypeGlobal;
 		ProjectStateRestoreStatus m_restoreStatus = ProjectStateRestoreStatus::Idle;
 		std::string m_restoreError;

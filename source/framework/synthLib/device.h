@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -103,6 +104,12 @@ namespace synthLib
 		// never wait for anything that only happens while audio is processed, that would deadlock
 		virtual bool getState(std::vector<uint8_t>& _state, StateType _type) = 0;
 		virtual bool setState(const std::vector<uint8_t>& _state, StateType _type) = 0;
+		// Getting the state may be expensive, too, and audio stops for as long as it takes. A device may split it into a
+		// short capture, which runs with the lock held like getState() does, and an encoder that Plugin::getState() runs
+		// after it released the lock. The encoder owns everything that it needs, the device may be gone when it runs.
+		// It appends exactly what getState() would have appended. A device that returns nothing keeps using getState().
+		using StateEncoder = std::function<bool(std::vector<uint8_t>&)>;
+		virtual StateEncoder captureState(StateType) { return {}; }
 		virtual bool setStateFromUnknownCustomData(const std::vector<uint8_t> &_state) { return false; }
 		// Devices with expensive state construction may split restore into a short
 		// capture, unlocked preparation, and a short commit. Existing devices retain

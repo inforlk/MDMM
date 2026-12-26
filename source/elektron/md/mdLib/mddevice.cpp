@@ -135,6 +135,8 @@ namespace md
 		m_hardware = std::make_unique<Hardware>(_params.romData, _params.romName, m_model,
 			loadInitialPatchRam(_params, m_model, _initialPatchRam), m_frontPanelPublisher,
 			initialFlash.flash, initialFlash.cache);
+		if(m_model == MachineModel::Machinedrum)
+			updateRomBaseline(*m_hardware);
 	}
 
 	bool Device::captureFactoryFlashCachePersistence(std::string& _filename,
@@ -235,39 +237,73 @@ namespace md
 
 	bool Device::getState(std::vector<uint8_t>& _state, synthLib::StateType _type)
 	{
+		return captureState(_type)(_state);
+	}
+
+	void Device::updateRomBaseline(const Hardware& _hardware)
+	{
+		// Every machine that this device creates usually runs the same ROM and hosts save often
+		if(m_romBaseline && m_romBaselineFingerprint == _hardware.firmwareFingerprint())
+			return;
+		m_romBaseline = std::make_shared<const std::vector<uint8_t>>(_hardware.flashBaseline());
+		m_romBaselineFingerprint = _hardware.firmwareFingerprint();
+	}
+
+	synthLib::Device::StateEncoder Device::captureState(const synthLib::StateType _type)
+	{
 		if(isProjectStateRestorePending() && _type == m_requestedStateType
 			&& m_requestedState)
 		{
-			_state.insert(_state.end(), m_requestedState->begin(), m_requestedState->end());
-			return true;
+			return [state = m_requestedState](std::vector<uint8_t>& _state)
+			{
+				_state.insert(_state.end(), state->begin(), state->end());
+				return true;
+			};
 		}
 
 		auto* stateHardware = m_hardware.get();
 		if(m_deferredPreparedState && m_deferredPreparedState->m_hardware)
 			stateHardware = m_deferredPreparedState->m_hardware.get();
-		const auto patchRam = stateHardware->copyPatchRam();
+		auto patchRam = stateHardware->copyPatchRam();
 		if(m_model == MachineModel::Monomachine)
-			return encodeState(_state, patchRam, m_model, _type,
-				stateHardware->copyUserFlash());
+			return [patchRam = std::move(patchRam), userFlash = stateHardware->copyUserFlash(),
+				model = m_model, _type](std::vector<uint8_t>& _state)
+			{
+				return encodeState(_state, patchRam, model, _type, userFlash);
+			};
+
+		updateRomBaseline(*stateHardware);
 		// Empty when no +Drive is installed: such states stay version 4.
-		const auto plusDrive = stateHardware->copyPlusDriveData();
-		std::vector<uint8_t> factoryBaseline;
-		if(stateHardware->copyFactoryFlashBaseline(factoryBaseline))
-			return encodeStateWithFactoryBaseline(_state, patchRam,
-				stateHardware->copyFlashData(),
-				factoryBaseline, stateHardware->flashBaseline(), m_model, _type,
-				plusDrive);
+		auto plusDrive = stateHardware->copyPlusDriveData();
+		FactoryFlashSnapshot factory;
+		if(stateHardware->copyFactoryFlashSnapshot(factory))
+			return [patchRam = std::move(patchRam), flash = stateHardware->copyFlashData(),
+				factory = std::move(factory), rom = m_romBaseline, plusDrive = std::move(plusDrive),
+				model = m_model, _type](std::vector<uint8_t>& _state)
+			{
+				std::vector<uint8_t> decoded;
+				if(factory.baseline.empty() && !decodeFactoryFlashCache(decoded, factory.cache, *rom))
+					return encodeState(_state, patchRam, flash, *rom, *rom, model, _type, plusDrive);
+				return encodeStateWithFactoryBaseline(_state, patchRam, flash,
+					factory.baseline.empty() ? decoded : factory.baseline, *rom, model, _type, plusDrive);
+			};
 		FlashSectorOverlay pending;
 		if(stateHardware->copyPendingFlashOverlay(pending))
-			return encodeState(_state, patchRam, pending,
-				stateHardware->flashBaseline(), m_model, _type, plusDrive);
+			return [patchRam = std::move(patchRam), pending = std::move(pending), rom = m_romBaseline,
+				plusDrive = std::move(plusDrive), model = m_model, _type](std::vector<uint8_t>& _state)
+			{
+				return encodeState(_state, patchRam, pending, *rom, model, _type, plusDrive);
+			};
 		// If interaction happened before the first machine-local baseline was
 		// captured, preserve a complete flash image. An absolute sector set records
 		// ROM-equal deletions and lets the replacement boot coherently without waiting
 		// for another factory-initialization pass.
-		return encodeState(_state, patchRam, stateHardware->copyFlashData(),
-			stateHardware->flashBaseline(), stateHardware->flashBaseline(), m_model, _type,
-			plusDrive);
+		return [patchRam = std::move(patchRam), flash = stateHardware->copyFlashData(),
+			rom = m_romBaseline, plusDrive = std::move(plusDrive), model = m_model,
+			_type](std::vector<uint8_t>& _state)
+		{
+			return encodeState(_state, patchRam, flash, *rom, *rom, model, _type, plusDrive);
+		};
 	}
 
 	bool Device::setState(const std::vector<uint8_t>& _state, synthLib::StateType _type)

@@ -40,6 +40,9 @@ namespace mdJucePlugin::lcdInteraction
 
 		void press(const double _x, const double _y)
 		{
+			// The release of a drag can go to another element.
+			if(m_moved)
+				m_clicked.reset();
 			m_x = _x;
 			m_y = _y;
 			m_moved = false;

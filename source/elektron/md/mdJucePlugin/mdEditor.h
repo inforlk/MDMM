@@ -135,10 +135,10 @@ namespace mdJucePlugin
 		bool refreshFrontPanelState(double _nowMilliseconds);
 		md::MachineModel getModel() const;
 		void createLcd();
-		// Turns the knob behind an LCD target. _fine: the tempo by tenths.
 		// A double click: the control goes to its default value.
 		void resetPanelControl(const lcdInteraction::State& _state, unsigned _target);
 		void resetKnob(md::PanelEncoder _encoder);
+		// Turns the knob behind an LCD target. _fine: the tempo by tenths.
 		void turnLcdTarget(unsigned _target, int _steps, bool _fine);
 		void updateLcdInteractionState();
 		std::optional<unsigned> lcdTargetAt(const Rml::Event& _event) const;
