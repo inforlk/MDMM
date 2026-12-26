@@ -114,6 +114,9 @@ namespace dsp56k
 		void releaseBlockRuntimeData(JitBlockRuntimeData* _b);
 		// Populate the free pool to at least _count objects.
 		void preallocateBlockRuntimeData(size_t _count);
+		// Keep at least _count block chains ready for DSP modes that have not been used yet. A chain spans all of P memory
+		// and maps it block by block, which takes milliseconds for a large one, too long for the thread that runs the DSP.
+		void preallocateChains(size_t _count);
 
 		void onFuncsResized(const JitBlockChain& _chain) const;
 
@@ -136,6 +139,7 @@ namespace dsp56k
 
 		std::unordered_map<JitDspMode, std::unique_ptr<JitBlockChain>, DspModeHash> m_chains;
 		JitBlockChain* m_currentChain = nullptr;
+		std::vector<std::unique_ptr<JitBlockChain>> m_spareChains;
 
 		CowMemory m_dispatchTemplate;
 		std::set<TWord> m_volatileP;

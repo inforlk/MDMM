@@ -56,12 +56,14 @@ namespace dsp56k
 		// Constant folding creates dead code (e.g. mov reg,reg replaced with
 		// mov reg,imm makes the source's mov dead).  DCE may expose further
 		// folding opportunities.  Iterate until stable.
-		for(;;)
+		// Every pass depends on nothing but the node list, so it is stable as
+		// soon as each of the three has run once without a change since the last
+		// one that changed something.
+		for(uint32_t pass = 0, passesWithoutChange = 0; passesWithoutChange < 3; pass = (pass + 1) % 3)
 		{
-			const size_t changed = constantFolding() + spillCopyPropagation() + deadCodeElimination();
+			const size_t changed = pass == 0 ? constantFolding() : pass == 1 ? spillCopyPropagation() : deadCodeElimination();
 			total += changed;
-			if(changed == 0)
-				break;
+			passesWithoutChange = changed ? 0 : passesWithoutChange + 1;
 		}
 
 #if defined(_WIN32) && defined(_DEBUG)
@@ -82,9 +84,55 @@ namespace dsp56k
 		return _value;
 	}
 
+	// Asking asmjit what an instruction reads and writes is by far the most expensive part of the optimizer and every
+	// pass needs it for every instruction, so the answer is kept in the user data of the node.
+	JitOptimizer::RwInfo JitOptimizer::getRwInfo(asmjit::InstNode* _inst)
+	{
+		RwInfo info(_inst->userDataAsUInt64());
+
+		if(info.isKnown())
+			return info;
+
+		asmjit::InstRWInfo rw{};
+		const auto err = asmjit::InstAPI::queryRWInfo(asmjit::Environment::host().arch(), _inst->baseInst(), _inst->operands(), _inst->opCount(), &rw);
+
+		if(err != asmjit::kErrorOk)
+			info.setFailed();
+		else
+			info.set(rw, readsFlags(_inst, rw), writesFlags(_inst, rw));
+
+		_inst->setUserDataAsUInt64(info.raw());
+		return info;
+	}
+
+	void JitOptimizer::onInstChanged(asmjit::InstNode* _inst)
+	{
+		_inst->setUserDataAsUInt64(0);
+	}
+
+	void JitOptimizer::RwInfo::set(const asmjit::InstRWInfo& _rw, const bool _readsFlags, const bool _writesFlags)
+	{
+		static_assert(asmjit::Globals::kMaxOpCount <= MaxOps);
+
+		m_bits = Known | static_cast<uint64_t>(_rw.opCount()) << OpCountShift;
+
+		if(_readsFlags)
+			m_bits |= ReadsFlags;
+		if(_writesFlags)
+			m_bits |= WritesFlags;
+
+		for(uint32_t i = 0; i < _rw.opCount(); ++i)
+		{
+			const auto& op = _rw.operand(i);
+			if(op.isRead())
+				m_bits |= 1ull << (OpReadShift + i);
+			if(op.isWrite())
+				m_bits |= 1ull << (OpWriteShift + i);
+		}
+	}
+
 	bool JitOptimizer::areFlagsLive(const asmjit::BaseNode* _node) const
 	{
-		const auto arch = asmjit::Environment::host().arch();
 
 		for(auto* n = _node->next(); n; n = n->next())
 		{
@@ -99,15 +147,14 @@ namespace dsp56k
 			if(!n->isInst())
 				continue;
 
-			const auto* inst = n->as<asmjit::InstNode>();
-			asmjit::InstRWInfo rw{};
-			if(asmjit::InstAPI::queryRWInfo(arch, inst->baseInst(), inst->operands(), inst->opCount(), &rw) != asmjit::kErrorOk)
+			const auto rw = getRwInfo(n->as<asmjit::InstNode>());
+			if(rw.hasFailed())
 				return true;
 
-			if(readsFlags(inst, rw))
+			if(rw.readsFlags())
 				return true;
 
-			if(writesFlags(inst, rw))
+			if(rw.writesFlags())
 				return false;
 		}
 
@@ -119,7 +166,6 @@ namespace dsp56k
 	// not in the live set, and has no other side effects.
 	size_t JitOptimizer::deadCodeElimination() const
 	{
-		const auto arch = asmjit::Environment::host().arch();
 		size_t removed = 0;
 
 		// Track live registers as a bitset — zero heap allocations.
@@ -162,12 +208,11 @@ namespace dsp56k
 
 			auto* inst = node->as<asmjit::InstNode>();
 
-			asmjit::InstRWInfo rwInfo{};
-			const auto err = asmjit::InstAPI::queryRWInfo(arch, inst->baseInst(), inst->operands(), inst->opCount(), &rwInfo);
-			if(err != asmjit::kErrorOk)
+			const auto rwInfo = getRwInfo(inst);
+			if(rwInfo.hasFailed())
 				continue;
 
-			if(!isSideEffectFree(inst, rwInfo))
+			if(!isSideEffectFree(inst))
 			{
 				// This instruction has side effects; conservatively mark all
 				// register operands as live.
@@ -188,7 +233,7 @@ namespace dsp56k
 					}
 				}
 
-				if(readsFlags(inst, rwInfo))
+				if(rwInfo.readsFlags())
 					liveRegs.set(kFlagsIdx);
 
 				continue;
@@ -210,8 +255,7 @@ namespace dsp56k
 				bool isWrite = false;
 				if(i < rwInfo.opCount())
 				{
-					const auto& opInfo = rwInfo.operand(i);
-					isWrite = opInfo.isWrite() || opInfo.isReadWrite();
+					isWrite = rwInfo.isWrite(i);
 				}
 
 				if(isWrite)
@@ -222,7 +266,7 @@ namespace dsp56k
 				}
 			}
 
-			if(writesFlags(inst, rwInfo))
+			if(rwInfo.writesFlags())
 			{
 				if(liveRegs.test(kFlagsIdx))
 					anyWrittenLive = true;
@@ -244,10 +288,9 @@ namespace dsp56k
 				{
 					if(i < rwInfo.opCount())
 					{
-						const auto& opInfo = rwInfo.operand(i);
-						if(opInfo.isWriteOnly())
+						if(rwInfo.isWrite(i) && !rwInfo.isRead(i))
 							liveRegs.clr(idx);
-						if(opInfo.isRead() || opInfo.isReadWrite())
+						if(rwInfo.isRead(i))
 							liveRegs.set(idx);
 					}
 					else
@@ -266,9 +309,9 @@ namespace dsp56k
 				}
 			}
 
-			if(writesFlags(inst, rwInfo))
+			if(rwInfo.writesFlags())
 				liveRegs.clr(kFlagsIdx);
-			if(readsFlags(inst, rwInfo))
+			if(rwInfo.readsFlags())
 				liveRegs.set(kFlagsIdx);
 
 		}
@@ -280,7 +323,6 @@ namespace dsp56k
 	// arithmetic at compile time when all inputs are constants.
 	size_t JitOptimizer::constantFolding()
 	{
-		const auto arch = asmjit::Environment::host().arch();
 		size_t folded = 0;
 
 		ConstMap constants;
@@ -359,15 +401,18 @@ namespace dsp56k
 			const auto instId = inst->id();
 			const auto opCount = inst->opCount();
 
-			asmjit::InstRWInfo rwInfo{};
-			const auto err = asmjit::InstAPI::queryRWInfo(arch, inst->baseInst(), inst->operands(), opCount, &rwInfo);
-			if(err != asmjit::kErrorOk)
+			const auto rwInfo = getRwInfo(inst);
+			if(rwInfo.hasFailed())
 			{
 				node = next;
 				continue;
 			}
 
-			const bool flagsAreLive = writesFlags(inst, rwInfo) && areFlagsLive(node);
+			// this looks ahead, so only ask for it if everything else allows to fold
+			const auto flagsAreLive = [&]()
+			{
+				return rwInfo.writesFlags() && areFlagsLive(node);
+			};
 
 			bool didFold = false;
 
@@ -401,6 +446,7 @@ namespace dsp56k
 							const auto value = maskToRegSize(inst->op(0), constants.get(srcIdx));
 							constants.set(dstIdx, value);
 							inst->setOp(1, asmjit::Imm(value));
+							onInstChanged(inst);
 							++folded;
 						}
 						else
@@ -459,7 +505,7 @@ namespace dsp56k
 							else if(instId == Inst::kIdRor) result = static_cast<int64_t>((static_cast<uint64_t>(regVal) >> (immVal & 63)) | (static_cast<uint64_t>(regVal) << (64 - (immVal & 63))));
 							else canFold = false;
 #endif
-							if(canFold && !flagsAreLive)
+							if(canFold && !flagsAreLive())
 							{
 								// Replace with: mov dst, result
 								inst->setId(Inst::kIdMov);
@@ -503,7 +549,7 @@ namespace dsp56k
 							else if(instId == Inst::kIdXor) result = dstVal ^ srcVal;
 							else canFold = false;
 #endif
-							if(canFold && !flagsAreLive)
+							if(canFold && !flagsAreLive())
 							{
 								inst->setId(Inst::kIdMov);
 								inst->setOpCount(2);
@@ -543,7 +589,7 @@ namespace dsp56k
 							else if(instId == Inst::kIdRorx) result = static_cast<int64_t>((static_cast<uint64_t>(srcVal) >> (immVal & 63)) | (static_cast<uint64_t>(srcVal) << (64 - (immVal & 63))));
 							else canFold = false;
 
-							if(canFold && !flagsAreLive)
+							if(canFold && !flagsAreLive())
 							{
 								bool dstValid;
 								const auto dstIdx2 = regIndex(inst->op(0), dstValid);
@@ -581,11 +627,11 @@ namespace dsp56k
 			}
 
 			// x86: neg reg -> negate constant
-			if(!flagsAreLive && instId == Inst::kIdNeg && opCount == 1 && inst->op(0).isReg())
+			if(instId == Inst::kIdNeg && opCount == 1 && inst->op(0).isReg())
 			{
 				bool valid;
 				const auto idx = regIndex(inst->op(0), valid);
-				if(valid && constants.has(idx))
+				if(valid && constants.has(idx) && !flagsAreLive())
 				{
 					const auto result = -constants.get(idx);
 					inst->setId(Inst::kIdMov);
@@ -598,11 +644,11 @@ namespace dsp56k
 			}
 
 			// x86: not reg -> bitwise not constant
-			if(!flagsAreLive && instId == Inst::kIdNot && opCount == 1 && inst->op(0).isReg())
+			if(instId == Inst::kIdNot && opCount == 1 && inst->op(0).isReg())
 			{
 				bool valid;
 				const auto idx = regIndex(inst->op(0), valid);
-				if(valid && constants.has(idx))
+				if(valid && constants.has(idx) && !flagsAreLive())
 				{
 					const auto result = ~constants.get(idx);
 					inst->setId(Inst::kIdMov);
@@ -695,7 +741,7 @@ namespace dsp56k
 							else if(instId == Inst::kIdAsr) result = src1Val >> (src2Val & 63);
 							else canFold = false;
 
-							if(canFold && !flagsAreLive)
+							if(canFold && !flagsAreLive())
 							{
 								bool dstValid;
 								const auto dstIdx = regIndex(inst->op(0), dstValid);
@@ -716,13 +762,15 @@ namespace dsp56k
 			}
 #endif
 
+			if(didFold)
+				onInstChanged(inst);
+
 			// If we didn't fold, update constant tracking based on what the instruction writes
 			if(!didFold)
 			{
 				for(uint32_t i = 0; i < rwInfo.opCount() && i < opCount; ++i)
 				{
-					const auto& opInfo = rwInfo.operand(i);
-					if(opInfo.isWrite() || opInfo.isReadWrite())
+					if(rwInfo.isWrite(i))
 					{
 						bool valid;
 						const auto idx = regIndex(inst->op(i), valid);
@@ -761,17 +809,13 @@ namespace dsp56k
 	{
 		size_t folded = 0;
 
-		// vector register id -> id of the GP register that still holds the same value, -1 if unknown
-		int32_t vecSrc[32];
+		// vector register id -> id of the GP register that was parked in it
+		uint32_t vecSrc[32]{};
 		bool vecSrcIs64[32]{};
-
-		auto clearAll = [&]()
-		{
-			for (auto& v : vecSrc)
-				v = -1;
-		};
-
-		clearAll();
+		// one bit per vector register: the GP register still holds the same value
+		uint32_t vecValid = 0;
+		// the other way round, GP register id -> all vector registers whose vecSrc is that GP
+		uint32_t gpParkedIn[32]{};
 
 		for(auto* node = m_asm.firstNode(); node;)
 		{
@@ -780,7 +824,7 @@ namespace dsp56k
 			// a label may be reached from anywhere, a branch may leave: neither can be tracked through
 			if(node->isLabel() || isControlFlow(node))
 			{
-				clearAll();
+				vecValid = 0;
 				node = next;
 				continue;
 			}
@@ -809,16 +853,20 @@ namespace dsp56k
 					// GP -> vector: the pool parks a register. Remember where the value came from.
 					if(dst.isVec() && src.isGp())
 					{
-						vecSrc[dst.id()] = static_cast<int32_t>(src.id());
+						const auto bit = 1u << dst.id();
+						gpParkedIn[vecSrc[dst.id()]] &= ~bit;
+						gpParkedIn[src.id()] |= bit;
+						vecValid |= bit;
+						vecSrc[dst.id()] = src.id();
 						vecSrcIs64[dst.id()] = src.size() == 8;
 						node = next;
 						continue;
 					}
 
 					// vector -> GP: the pool reads the parked register back
-					if(dst.isGp() && src.isVec() && vecSrc[src.id()] >= 0)
+					if(dst.isGp() && src.isVec() && (vecValid & (1u << src.id())))
 					{
-						const auto srcGp = static_cast<uint32_t>(vecSrc[src.id()]);
+						const auto srcGp = vecSrc[src.id()];
 
 						// A 32 bit transfer zero extends, so only a transfer that is 64 bit on both ends
 						// may be replaced by a 64 bit move. Everything else stays a 32 bit move, which
@@ -836,6 +884,7 @@ namespace dsp56k
 						}
 
 						inst->setId(Inst::kIdMov);
+						onInstChanged(inst);
 
 						if(is64)
 						{
@@ -864,17 +913,9 @@ namespace dsp56k
 					continue;
 
 				if(reg.isVec())
-				{
-					vecSrc[reg.id()] = -1;
-				}
+					vecValid &= ~(1u << reg.id());
 				else if(reg.isGp())
-				{
-					for(auto& v : vecSrc)
-					{
-						if(v == static_cast<int32_t>(reg.id()))
-							v = -1;
-					}
-				}
+					vecValid &= ~gpParkedIn[reg.id()];
 			}
 
 			node = next;
@@ -883,7 +924,7 @@ namespace dsp56k
 		return folded;
 	}
 
-	bool JitOptimizer::isSideEffectFree(const asmjit::InstNode* _inst, const asmjit::InstRWInfo& _rwInfo) const
+	bool JitOptimizer::isSideEffectFree(const asmjit::InstNode* _inst) const
 	{
 		const auto instId = _inst->id();
 

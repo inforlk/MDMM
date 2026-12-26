@@ -69,6 +69,12 @@ namespace dsp56k
 			return m_mode;
 		}
 
+		// only valid as long as the chain does not hold any code
+		void setMode(const JitDspMode& _mode)
+		{
+			m_mode = _mode;
+		}
+
 		void notifyPMemWrite(TWord _addr, bool _isCurrentChain);
 
 		// drop the single instruction blocks kept for reuse at this address
@@ -113,7 +119,7 @@ namespace dsp56k
 		void onFuncsResized() const;
 
 		Jit& m_jit;
-		const JitDspMode m_mode;
+		JitDspMode m_mode;
 
 		PagedArray<JitCacheEntry> m_jitCache;
 		MmuArray<TJitFunc> m_jitFuncs;

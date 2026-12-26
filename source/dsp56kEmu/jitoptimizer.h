@@ -117,13 +117,50 @@ namespace dsp56k
 			}
 		};
 
+		// What an instruction reads and writes, packed into the 64 bits of user data that every node has. Zero is a node
+		// that has not been looked at yet.
+		class RwInfo
+		{
+		public:
+			static constexpr uint32_t MaxOps = 8;
+
+			explicit RwInfo(const uint64_t _bits) : m_bits(_bits) {}
+
+			void set(const asmjit::InstRWInfo& _rw, bool _readsFlags, bool _writesFlags);
+			void setFailed()								{ m_bits = Known | Failed; }
+
+			uint64_t raw() const							{ return m_bits; }
+			bool isKnown() const							{ return m_bits & Known; }
+			bool hasFailed() const							{ return m_bits & Failed; }
+			bool readsFlags() const							{ return m_bits & ReadsFlags; }
+			bool writesFlags() const						{ return m_bits & WritesFlags; }
+			uint32_t opCount() const						{ return (m_bits >> OpCountShift) & 0xf; }
+			bool isRead(const uint32_t _op) const			{ return m_bits & (1ull << (OpReadShift + _op)); }
+			bool isWrite(const uint32_t _op) const			{ return m_bits & (1ull << (OpWriteShift + _op)); }
+
+		private:
+			static constexpr uint64_t Known = 1;
+			static constexpr uint64_t Failed = 2;
+			static constexpr uint64_t ReadsFlags = 4;
+			static constexpr uint64_t WritesFlags = 8;
+			static constexpr uint32_t OpCountShift = 4;
+			static constexpr uint32_t OpReadShift = 8;
+			static constexpr uint32_t OpWriteShift = OpReadShift + MaxOps;
+
+			uint64_t m_bits;
+		};
+
+		static RwInfo getRwInfo(asmjit::InstNode* _inst);
+		// needs to be called whenever the opcode or an operand is modified
+		static void onInstChanged(asmjit::InstNode* _inst);
+
 		static int64_t maskToRegSize(const asmjit::Operand& _reg, int64_t _value);
 
 		size_t deadCodeElimination() const;
 		size_t constantFolding();
 		size_t spillCopyPropagation() const;
 
-		bool isSideEffectFree(const asmjit::InstNode* _inst, const asmjit::InstRWInfo& _rwInfo) const;
+		bool isSideEffectFree(const asmjit::InstNode* _inst) const;
 		bool isControlFlow(const asmjit::BaseNode* _node) const;
 		bool areFlagsLive(const asmjit::BaseNode* _node) const;
 		static bool writesFlags(const asmjit::InstNode* _inst, const asmjit::InstRWInfo& _rwInfo);

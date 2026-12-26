@@ -169,6 +169,7 @@ namespace dsp56k
 	Jit::~Jit()
 	{
 		m_chains.clear();
+		m_spareChains.clear();
 
 		for (const auto& emitter : m_emitters)
 			delete emitter;
@@ -474,7 +475,18 @@ namespace dsp56k
 
 		if(itExisting == m_chains.end())
 		{
-			m_currentChain = new JitBlockChain(*this, mode, m_maxUsedPAddress);
+			if(m_spareChains.empty())
+			{
+				m_currentChain = new JitBlockChain(*this, mode, m_maxUsedPAddress);
+			}
+			else
+			{
+				m_currentChain = m_spareChains.back().release();
+				m_spareChains.pop_back();
+				m_currentChain->setMode(mode);
+				if(m_maxUsedPAddress)
+					m_currentChain->setMaxUsedPAddress(m_maxUsedPAddress);
+			}
 			m_chains.insert(std::make_pair(mode, m_currentChain));
 		}
 		else
@@ -562,6 +574,14 @@ namespace dsp56k
 		{
 			m_blockRuntimeDatas.push_back(new JitBlockRuntimeData());
 		}
+	}
+
+	void Jit::preallocateChains(const size_t _count)
+	{
+		m_spareChains.reserve(_count);
+
+		while(m_spareChains.size() < _count)
+			m_spareChains.emplace_back(new JitBlockChain(*this, JitDspMode(), 0));
 	}
 
 	void Jit::onFuncsResized(const JitBlockChain& _chain) const
