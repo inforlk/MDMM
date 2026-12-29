@@ -220,6 +220,13 @@ namespace dsp56k
 		// without increasing their existing one-block deadline overshoot.
 		ASMJIT_FORCE_INLINE void execUntilCycles(const uint64_t _targetCycles) noexcept
 		{
+			execUntilCycles(_targetCycles, _targetCycles);
+		}
+
+		// A part of a run that a host wants to interrupt: runs until _targetCycles, but executes the same blocks as
+		// one run until _runStopCycles does, once further calls have reached that.
+		ASMJIT_FORCE_INLINE void execUntilCycles(const uint64_t _targetCycles, const uint64_t _runStopCycles) noexcept
+		{
 			if(m_cycles >= _targetCycles)
 				return;
 
@@ -228,7 +235,7 @@ namespace dsp56k
 				// Code that skips whole iterations of a wait loop must not skip past the end of this run: the
 				// trampoline leaves at the first block boundary at or after the target
 				const auto previousStop = m_runStopCycle;
-				m_runStopCycle = _targetCycles;
+				m_runStopCycle = _runStopCycles;
 				while(m_cycles < _targetCycles)
 				{
 					const TWord invalidPC = m_jit.getTrampoline().execUntilCycles(this, _targetCycles);
