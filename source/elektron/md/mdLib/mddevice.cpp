@@ -579,11 +579,16 @@ namespace md
 		const auto prepared = prepareState(m_preparationContext, _state, synthLib::StateTypeGlobal, {}, &_error);
 		if(!prepared)
 			return false;
-		if(!commitPreparedState(*prepared))
-		{
-			_error = "The startup memory could not be committed.";
+		if(commitStartupState(*prepared))
+			return true;
+		_error = "The startup memory could not be committed.";
+		return false;
+	}
+
+	bool Device::commitStartupState(PreparedState& _prepared)
+	{
+		if(!commitPreparedState(_prepared))
 			return false;
-		}
 		m_runsStartupState = true;
 		return true;
 	}

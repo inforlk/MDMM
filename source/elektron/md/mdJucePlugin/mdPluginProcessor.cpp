@@ -1130,8 +1130,26 @@ namespace mdJucePlugin
 				factoryFlash.cache, cacheError))
 			std::fprintf(stderr, "[MD] %s\n", cacheError.c_str());
 
-		auto prepared = md::Device::prepareState(preparationContext, originalState,
-			synthLib::StateTypeGlobal, factoryFlash);
+		// A new instance could not take its startup memory before this. Once a project has been loaded, its hardware
+		// epoch is not 0 any more, and the project stays.
+		std::unique_ptr<md::Device::PreparedState> prepared;
+		if(const auto name = getSelectedStartupMemory();
+			name.isNotEmpty() && liveEpoch == 0 && m_initialPatchRam.empty() && !isStandalone())
+		{
+			const auto file = getStartupMemoryFile(name).getFullPathName().toStdString();
+			std::vector<uint8_t> memory;
+			std::string error = "The file could not be read.";
+			if(baseLib::filesystem::readFile(memory, file))
+				prepared = md::Device::prepareState(preparationContext, memory, synthLib::StateTypeGlobal,
+					factoryFlash, &error);
+			if(!prepared)
+				std::fprintf(stderr, "[MD] starting from factory memory, %s was not used: %s\n",
+					file.c_str(), error.c_str());
+		}
+		const bool startupMemory = prepared != nullptr;
+		if(!prepared)
+			prepared = md::Device::prepareState(preparationContext, originalState,
+				synthLib::StateTypeGlobal, factoryFlash);
 		if(!prepared)
 		{
 			startTimer(2000);
@@ -1149,7 +1167,7 @@ namespace mdJucePlugin
 				if(!device->getState(currentState, synthLib::StateTypeGlobal)
 					|| currentState != originalState)
 					return false;
-				return device->commitPreparedState(*prepared);
+				return startupMemory ? device->commitStartupState(*prepared) : device->commitPreparedState(*prepared);
 			});
 		// A successful commit leaves the retired Hardware here. Release it only
 		// after the process/device lock has been dropped.
@@ -1557,6 +1575,10 @@ namespace mdJucePlugin
 			return;
 		const auto name = getSelectedStartupMemory();
 		if(name.isEmpty())
+			return;
+		// A new data folder: the machine formats its flash first, and serviceFactoryInitialization() then reboots it
+		// into the memory.
+		if(_device.getHardware().isFactoryFlashInitializationExpected())
 			return;
 		const auto file = getStartupMemoryFile(name).getFullPathName().toStdString();
 		std::vector<uint8_t> state;

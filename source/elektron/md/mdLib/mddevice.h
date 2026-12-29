@@ -130,6 +130,8 @@ namespace md
 		// Boots this machine from _state instead of factory memory. Only for a Device that no
 		// host or audio thread uses yet. The machine is left as it was if this returns false.
 		bool applyStartupState(const std::vector<uint8_t>& _state, std::string& _error);
+		// The same for a machine that had to finish its first-run initialization before it could take one.
+		bool commitStartupState(PreparedState& _prepared);
 		bool commitDeferredStateRestore(PreparedState& _prepared, uint64_t _generation);
 		bool rejectDeferredStateRestore(uint64_t _generation, std::string _error);
 		ProjectStateRestoreStatus projectStateRestoreStatus() const { return m_restoreStatus; }
