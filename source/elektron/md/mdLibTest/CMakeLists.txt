@@ -88,6 +88,12 @@ add_test(NAME mdIdleSelfBranchTest COMMAND mdIdleSelfBranchTest)
 set_tests_properties(mdIdleSelfBranchTest PROPERTIES LABELS "UnitTest;Timing")
 set_property(TARGET mdIdleSelfBranchTest PROPERTY FOLDER "Elektron/test")
 
+add_executable(mdOsFileTest osFileTest.cpp)
+target_link_libraries(mdOsFileTest PRIVATE mdLib)
+add_test(NAME mdOsFileTest COMMAND mdOsFileTest)
+set_tests_properties(mdOsFileTest PROPERTIES LABELS "UnitTest")
+set_property(TARGET mdOsFileTest PROPERTY FOLDER "Elektron/test")
+
 # The ColdFire's generated code against the interpreter, on random programs
 add_executable(mdCpuJitTest cpuJitTest.cpp)
 target_link_libraries(mdCpuJitTest PRIVATE mdLib)

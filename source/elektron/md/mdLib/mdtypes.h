@@ -54,4 +54,7 @@ namespace md
 	//   elektron_sfx6-60_os1.32b.bin: 11a37460a5f47fd1a4d911414288690e6e7da605
 	static constexpr uint64_t g_mdOs163Fingerprint = 0x33b7c1a9e29f43fdull;
 	static constexpr uint64_t g_mmOs132bFingerprint = 0xe1c1b461b6d0f21bull;
+	// The same OS versions, but the image has been made from the OS file (see mdosfile.h)
+	static constexpr uint64_t g_mdOs163FileFingerprint = 0x6c39773c2d95cf4eull;
+	static constexpr uint64_t g_mmOs132bFileFingerprint = 0xfde40d79849b9f49ull;
 }

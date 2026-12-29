@@ -27,6 +27,7 @@ set(SOURCES
 	mdmidiprotocol.h
 	mdsysexautomation.cpp mdsysexautomation.h
 	mdrealtimemidiqueue.h
+	mdosfile.cpp mdosfile.h
 	mdpanel.cpp mdpanel.h
 	mdplusdrive.cpp mdplusdrive.h
 	mdrambridge.cpp mdrambridge.h

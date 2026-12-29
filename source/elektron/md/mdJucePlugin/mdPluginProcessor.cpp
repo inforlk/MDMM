@@ -1502,7 +1502,7 @@ namespace mdJucePlugin
 		if(!d->isValid())
 			throw synthLib::DeviceException(synthLib::DeviceError::FirmwareMissing,
 				std::string("A ") + productName(m_model) +
-				" firmware rom (8 MB .bin) is required, but was not found.\n\n"
+				" firmware file (8 MB .bin, or the .syx of its latest OS) is required, but was not found.\n\n"
 				"Do NOT discuss firmware or ROMs in Discord. "
 				"Do not request or share files or download links, "
 				"or ask for help obtaining or installing firmware.");

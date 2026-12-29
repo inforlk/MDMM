@@ -1,6 +1,7 @@
 #include "mdstate.h"
 
 #include "mdplusdrive.h"
+#include "mdromloader.h"
 
 #include <algorithm>
 #include <array>
@@ -256,7 +257,8 @@ namespace md
 			const std::vector<uint8_t>& _romBaseline)
 		{
 			if(!_overlay.valid || _romBaseline.size() != g_romSize
-				|| _overlay.romFingerprint != fingerprint(_romBaseline)
+				|| RomLoader::firmwareFingerprint(_overlay.romFingerprint)
+					!= RomLoader::firmwareFingerprint(fingerprint(_romBaseline))
 				|| _overlay.flashSize != g_romSize
 				|| _overlay.sectors.size() > g_romSize / g_uwFlashSectorSize
 				|| _overlay.data.size()
@@ -493,7 +495,8 @@ namespace md
 			|| sectorSize != g_uwFlashSectorSize
 			|| (flashSize % sectorSize) != 0
 			|| sectorCount > flashSize / sectorSize
-			|| readU64(_state, 20) != fingerprint(_romBaseline))
+			|| RomLoader::firmwareFingerprint(readU64(_state, 20))
+				!= RomLoader::firmwareFingerprint(fingerprint(_romBaseline)))
 			return false;
 
 		const auto entrySize = static_cast<size_t>(g_sectorEntryHeaderSize) + sectorSize;
@@ -609,6 +612,12 @@ namespace md
 		return true;
 	}
 
+	bool isFromOtherImage(const FlashSectorOverlay& _overlay, const uint64_t _romFingerprint)
+	{
+		return _overlay.romFingerprint != _romFingerprint && RomLoader::firmwareFingerprint(_overlay.romFingerprint)
+			== RomLoader::firmwareFingerprint(_romFingerprint);
+	}
+
 	bool applyFlashOverlay(std::vector<uint8_t>& _flashData,
 		const FlashSectorOverlay& _overlay,
 		const std::vector<uint8_t>& _factoryFlashBaseline,
@@ -626,7 +635,8 @@ namespace md
 		const bool completeImage = _overlay.sectors.size()
 			== _overlay.flashSize / g_uwFlashSectorSize;
 		if(!_overlay.valid || _factoryFlashBaseline.size() != _overlay.flashSize
-			|| (!factoryRelative && !romRelative && !completeImage)
+			|| (!factoryRelative && !romRelative && !completeImage
+				&& (_romBaseline.empty() || !isFromOtherImage(_overlay, fingerprint(_romBaseline))))
 			|| _overlay.sectors.size() * static_cast<size_t>(g_uwFlashSectorSize)
 				!= _overlay.data.size())
 			return false;

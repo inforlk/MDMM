@@ -92,7 +92,7 @@ namespace md
 		const std::vector<uint8_t>& _initialUserFlash)
 		: m_model(_model)
 		, m_rom(initRom(_romData, _romName, _model))
-		, m_firmwareFingerprint(fingerprintRom(m_rom.data()))
+		, m_firmwareFingerprint(RomLoader::firmwareFingerprint(fingerprintRom(m_rom.data())))
 		, m_factoryFlashInitializationExpected(_model == MachineModel::Machinedrum
 			&& _initialFlash.empty() && _factoryFlashCache.empty())
 		, m_uc(m_rom, m_model,
@@ -765,7 +765,8 @@ namespace md
 			if(m_pendingFlashOverlay.valid
 				&& m_pendingFlashOverlay.baselineFingerprint
 					!= m_factoryFlashCaptureFingerprint
-				&& m_pendingFlashOverlay.baselineFingerprint != fingerprintRom(m_rom.data()))
+				&& m_pendingFlashOverlay.baselineFingerprint != fingerprintRom(m_rom.data())
+				&& !isFromOtherImage(m_pendingFlashOverlay, fingerprintRom(m_rom.data())))
 			{
 				m_pendingFlashRestoreFailed.store(true, std::memory_order_release);
 				m_pendingFlashRestoreActive.store(false, std::memory_order_release);
@@ -1925,8 +1926,9 @@ namespace md
 		//    only a host port access can set the flag, and such an access ends the run;
 		//  - the SIM is stepped once for the whole run. That is the same as stepping it per instruction as
 		//    long as no timer or UART event falls inside, so the instruction that reaches the next event is
-		//    the last one of the run. Several runs may share a step if none of them accesses the SIM. An instruction that touches anything but plain RAM first pays the
-		//    cycles owed (so a register read sees the SIM at its own time) and is the last one too.
+		//    the last one of the run. Several runs may share a step if none of them accesses the SIM. An
+		//    instruction that touches anything but plain RAM first pays the cycles owed (so a register read
+		//    sees the SIM at its own time) and is the last one too.
 		// An instruction starts under exactly the conditions under which the per-instruction loop would have
 		// started it, so the slice ends on the same instruction.
 		// When a run ended only because its last instruction left plain RAM, the host pump is given its turn

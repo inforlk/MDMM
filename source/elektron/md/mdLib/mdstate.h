@@ -93,6 +93,10 @@ namespace md
 	// flash bytes remain unchanged.
 	bool replacePlusDriveState(std::vector<uint8_t>& _state,
 		const std::vector<uint8_t>& _plusDrive);
+	// The project was saved with the other kind of firmware file: a complete image here and the OS file there, or the
+	// other way round. The OS is the same, but only a complete image has the factory samples. Such an overlay is applied
+	// to what this machine has: samples of the user come along, unchanged factory ones are those of this machine.
+	bool isFromOtherImage(const FlashSectorOverlay& _overlay, uint64_t _romFingerprint);
 	bool applyFlashOverlay(std::vector<uint8_t>& _flashData,
 		const FlashSectorOverlay& _overlay,
 		const std::vector<uint8_t>& _factoryFlashBaseline,
