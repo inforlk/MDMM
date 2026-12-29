@@ -38,7 +38,7 @@ works on both machines, except where it says otherwise.
 | Change | What it does |
 |---|---|
 | Dark panels | A black and grey panel for each machine, with menus and settings to match. |
-| Mixer | Level, pan, delay, reverb (Machinedrum), mute and solo of every track in one view, with its own button on the panel. |
+| Mixer | Level, pan, delay, reverb (Machinedrum), mute and solo of every track in one view, with a level meter for each track and for the main outputs. It has its own button on the panel. |
 | Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. Also in the standalone app. |
 | Kit library | Save kits under a name and load them in any project. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
@@ -75,7 +75,8 @@ Right-click an empty part of the panel to open the menu.
 
 **Mixer.** The **Mixer** button is on the panel, between DC IN and POWER, and also in the menu. Drag the
 faders and the bars; Ctrl gives precise movement and a double click the default value. It changes the
-sounds of the current kit, so save the kit to keep them. Mute and solo are the same ones as in the
+sounds of the current kit, so save the kit to keep them. The meters show each track after its level and
+volume; the tails of delay and reverb only show in **MAIN**. Mute and solo are the same ones as in the
 **Pattern** view.
 
 ![Mixer of the Machinedrum](doc/mdmm-metcha/mixer.png)
