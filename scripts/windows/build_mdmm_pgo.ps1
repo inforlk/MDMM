@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $MdFirmware,
     [Parameter(Mandatory = $true)] [string] $MmFirmware,
     [ValidateRange(1, 64)] [int] $Parallel = 4,
-    [ValidateRange(20, 600)] [int] $TrainingSeconds = 20,
+    [ValidateRange(40, 600)] [int] $TrainingSeconds = 60,
     [ValidateSet('Visual Studio 17 2022', 'Ninja Multi-Config')]
     [string] $Generator = 'Visual Studio 17 2022',
     [string] $CompilerLauncher = ''
@@ -92,9 +92,11 @@ $pluginTester = Find-ExactlyOne -Root $BuildDir -Filter 'pluginTester.exe'
 $pgoRuntimeDirectory = Find-PgoRuntimeDirectory
 Get-ChildItem -LiteralPath $vst3Root -Recurse -File -Filter '*.pgc' `
     -ErrorAction SilentlyContinue | Remove-Item -Force
+# The first 20 seconds are the boot, the rest a performance: the machine runs its patterns to a transport and
+# gets notes, program changes and controllers, which is what the profile has to make fast.
 $training = @(
-    @{ Name = 'MD'; Plugin = Join-Path $vst3Root 'Gearmulator MD.vst3'; Firmware = $MdFirmware },
-    @{ Name = 'MM'; Plugin = Join-Path $vst3Root 'Gearmulator MM.vst3'; Firmware = $MmFirmware }
+    @{ Name = 'MD'; Plugin = Join-Path $vst3Root 'Gearmulator MD.vst3'; Firmware = $MdFirmware; Perform = 'drums' },
+    @{ Name = 'MM'; Plugin = Join-Path $vst3Root 'Gearmulator MM.vst3'; Firmware = $MmFirmware; Perform = 'synth' }
 )
 
 try {
@@ -108,8 +110,9 @@ try {
             Invoke-Native -FilePath $pluginTester -Arguments @(
                 '-plugin', $item.Plugin,
                 '-seconds', "$TrainingSeconds",
-                '-blocksize', '128',
-                '-samplerate', '48000'
+                '-blocksize', '256',
+                '-samplerate', '48000',
+                '-perform', $item.Perform
             )
         } finally {
             Pop-Location

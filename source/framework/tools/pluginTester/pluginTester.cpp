@@ -168,6 +168,88 @@ namespace
 	}
 }
 
+namespace
+{
+	// -perform: a transport and what a player does with a groovebox, repeatable to the sample
+	class Performance final : public AudioPlayHead
+	{
+	public:
+		Performance(const bool _drums, const double _samplerate, const int _blocksize)
+			: m_drums(_drums), m_samplerate(_samplerate), m_blocksize(_blocksize)
+			, m_blocksPerNote(std::max(2, roundToInt(0.12 * _samplerate / _blocksize)))
+			, m_blocksPerProgram(std::max(1, roundToInt(2.0 * _samplerate / _blocksize)))
+			, m_firstBlock(static_cast<int64_t>(g_startSeconds * _samplerate / _blocksize))
+		{
+		}
+
+		Optional<PositionInfo> getPosition() const override
+		{
+			PositionInfo info;
+			info.setBpm(g_bpm);
+			info.setIsPlaying(m_playing);
+			info.setPpqPosition(static_cast<double>(m_samples) / m_samplerate * g_bpm / 60.0);
+			info.setTimeInSamples(m_samples);
+			return info;
+		}
+
+		void beginBlock(const int64_t _block, MidiBuffer& _midi)
+		{
+			// the firmware has to finish its boot first
+			const auto block = _block - m_firstBlock;
+			if (block < 0)
+				return;
+
+			if (m_playing)
+				m_samples += m_blocksize;
+			m_playing = true;
+
+			// four parts of equal length, over and over: pattern alone, notes, pattern changes with notes, knobs
+			const auto part = block / (m_blocksPerProgram * 2) % 4;
+			const auto step = static_cast<int>(block / m_blocksPerNote);
+
+			// the synth does not follow a transport as it leaves the factory, so it always gets notes
+			if ((part != 0 || !m_drums) && block % m_blocksPerNote == 0)
+			{
+				for (int i = 0; i < 3; ++i)
+				{
+					const auto channel = m_drums ? 1 : 1 + (step + i) % 6;
+					const auto note = m_drums ? 36 + (step * 3 + i * 5) % 16 : 48 + (step * 5 + i * 4) % 24;
+					_midi.addEvent(MidiMessage::noteOn(channel, note, static_cast<uint8>(110)), 0);
+				}
+			}
+			if (block % m_blocksPerNote == m_blocksPerNote / 2)
+			{
+				for (int channel = 1; channel <= 6; ++channel)
+					_midi.addEvent(MidiMessage::allNotesOff(channel), 0);
+			}
+			if (part == 2 && block % m_blocksPerProgram == 0)
+			{
+				// factory patterns with sound: all over the drum machine, in one stretch on the synth
+				const auto change = static_cast<int>(block / m_blocksPerProgram);
+				_midi.addEvent(MidiMessage::programChange(1, m_drums ? (change * 3 + 1) % 64 : 19 + change * 4 % 15), 0);
+			}
+			if (part == 3)
+			{
+				for (int channel = 1; channel <= (m_drums ? 4 : 6); ++channel)
+					_midi.addEvent(MidiMessage::controllerEvent(channel, 16 + static_cast<int>(block % 80), static_cast<int>(block * 7 % 128)), 0);
+			}
+		}
+
+	private:
+		static constexpr double g_bpm = 125.0;
+		static constexpr double g_startSeconds = 20.0;
+
+		const bool m_drums;
+		const double m_samplerate;
+		const int m_blocksize;
+		const int m_blocksPerNote;
+		const int m_blocksPerProgram;
+		const int64_t m_firstBlock;
+		bool m_playing = false;
+		int64_t m_samples = 0;
+	};
+}
+
 class JuceAppLifetimeObjects
 {
 public:
@@ -198,7 +280,7 @@ int main(const int _argc, char* _argv[])
 		Logger::writeToLog("Error: " + _msg);
 		Logger::writeToLog("Usage:\n"
 			"pluginTester -plugin <pathToPlugin> [-seconds n -blocks n -blocksize n -samplerate x -forever -repeat n]\n"
-			"             [-loadstate <file> -dumpstate <file> -editor -notes <seconds> -wav <file>]\n"
+			"             [-loadstate <file> -dumpstate <file> -editor -notes <seconds> -perform <drums|synth> -wav <file>]\n"
 			"             [-automation-smoke -verify-audio-buses -verify-audio-identity]\n"
 			"\n"
 			"-loadstate  loads a state written by -dumpstate before the blocks are processed\n"
@@ -208,6 +290,8 @@ int main(const int _argc, char* _argv[])
 			"-editor     creates the editor before the blocks and deletes it after them in every repeat, without a\n"
 			"            window\n"
 			"-notes      plays middle C every <seconds>, released half way to the next one, at exact sample positions\n"
+			"-perform    after 20 seconds for the boot: runs a transport at 125 bpm and plays notes, program changes and\n"
+			"            controllers. drums uses channel 1 and notes 36 to 51, synth channels 1 to 6\n"
 			"-wav        writes the first two outputs to a 32 bit float WAV file\n"
 			"\n"
 			"Before using -dumpstate to prove that a change keeps the state the same:\n"
@@ -450,11 +534,19 @@ int main(const int _argc, char* _argv[])
 				blocks = 1;
 		}
 
-		// -notes and -wav process the blocks here, not through the audio device: its player stamps MIDI by the wall
+		const auto performAs = cmdLine.get("perform");
+		if (!performAs.empty() && performAs != "drums" && performAs != "synth")
+			return error("-perform expects drums or synth");
+
+		std::unique_ptr<Performance> performance;
+		if (!performAs.empty())
+			performance = std::make_unique<Performance>(performAs == "drums", samplerate, blocksize);
+
+		// -notes, -perform and -wav process the blocks here, not through the audio device: its player stamps MIDI by the wall
 		// clock, a timing test needs it at exact sample positions
 		const auto notePeriod = static_cast<int64_t>(cmdLine.getFloat("notes", 0.0f) * samplerate);
 		const auto wavFile = cmdLine.get("wav");
-		const auto direct = notePeriod > 0 || !wavFile.empty();
+		const auto direct = notePeriod > 0 || performance || !wavFile.empty();
 
 		AudioBuffer<float> buffer(static_cast<int>(std::max(numIns, numOuts)), blocksize);
 		AudioBuffer<float> recording(2, wavFile.empty() ? 0 : blocks * blocksize);
@@ -482,6 +574,9 @@ int main(const int _argc, char* _argv[])
 					midi.addEvent(MidiMessage::noteOff(1, 60), i);
 			}
 
+			if (performance)
+				performance->beginBlock(_block, midi);
+
 			{
 				const ScopedLock lock(processor.getCallbackLock());
 				processor.processBlock(buffer, midi);
@@ -490,6 +585,8 @@ int main(const int _argc, char* _argv[])
 			for (int c = 0; c < recording.getNumChannels() && recording.getNumSamples(); ++c)
 				recording.copyFrom(c, static_cast<int>(blockStart), buffer, std::min(c, buffer.getNumChannels() - 1), 0, blocksize);
 		};
+
+		processor.setPlayHead(performance.get());
 
 		int lastPercent = -1;
 
@@ -511,6 +608,8 @@ int main(const int _argc, char* _argv[])
 
 		(void)snprintf(temp, sizeof(temp), "Progress: %d%% (%d/%d blocks)", 100, blocks, blocks);
 		Logger::writeToLog(temp);
+
+		processor.setPlayHead(nullptr);
 
 		if (!wavFile.empty())
 		{
