@@ -105,6 +105,11 @@ namespace dsp56k
 		Jit::toJitPtr(_jit)->runCheckModeChange(_pc);
 	}
 
+	void dspCheckModeChange(JitDspPtr* _jit) noexcept
+	{
+		Jit::toJitPtr(_jit)->checkModeChange();
+	}
+
 	void funcRunCheckPMemWriteAndModeChange(JitDspPtr* _jit, const TWord _pc) noexcept
 	{
 		Jit::toJitPtr(_jit)->runCheckPMemWriteAndModeChange(_pc);
@@ -349,7 +354,7 @@ namespace dsp56k
 		if(i.hasFlag(JitBlockInfo::Flags::WritesLA) || i.hasFlag(JitBlockInfo::Flags::LoopEndMoved))
 			return &funcRunCheckLoopEnd;
 
-		if(i.hasFlag(JitBlockInfo::Flags::ModeChange))
+		if(i.hasFlag(JitBlockInfo::Flags::ModeChange) && !checksModeChangeItself(i))
 			return &funcRunCheckModeChange;
 
 		if constexpr(g_traceOps)
@@ -359,6 +364,23 @@ namespace dsp56k
 		}
 
 		return e.block->getFunc();
+	}
+
+	bool Jit::checksModeChangeItself(const JitBlockInfo& _info)
+	{
+#ifdef HAVE_X86_64
+		if constexpr(g_traceOps)
+			return false;
+
+		// the other checks run in C++ after the block, and the mode check comes after them
+		return _info.hasFlag(JitBlockInfo::Flags::ModeChange)
+			&& _info.terminationReason != JitBlockInfo::TerminationReason::WritePMem
+			&& !_info.hasFlag(JitBlockInfo::Flags::WritesPMemAtLoopEnd)
+			&& !_info.hasFlag(JitBlockInfo::Flags::WritesLA)
+			&& !_info.hasFlag(JitBlockInfo::Flags::LoopEndMoved);
+#else
+		return false;
+#endif
 	}
 
 	void Jit::checkPMemWrite() noexcept
@@ -471,6 +493,16 @@ namespace dsp56k
 
 //		LOG("DSP mode change to " << HEX(mode.get()));
 
+		auto& cached = m_modeCache[(mode.get() * 0x9e3779b1u) >> (32 - ModeCacheBits)];
+
+		if(cached.chain && cached.mode == mode)
+		{
+			m_currentChain = cached.chain;
+			m_currentChain->setMaxUsedPAddress(m_maxUsedPAddress);
+			m_dsp.setJitEntries(m_currentChain->getFuncs().data(), m_currentChain->getFuncs().size());
+			return;
+		}
+
 		const auto itExisting = m_chains.find(mode);
 
 		if(itExisting == m_chains.end())
@@ -494,6 +526,9 @@ namespace dsp56k
 			m_currentChain = itExisting->second.get();
 			m_currentChain->setMaxUsedPAddress(m_maxUsedPAddress);
 		}
+
+		cached.mode = mode;
+		cached.chain = m_currentChain;
 
 		m_dsp.setJitEntries(m_currentChain->getFuncs().data(), m_currentChain->getFuncs().size());
 	}
@@ -521,6 +556,7 @@ namespace dsp56k
 
 	void Jit::destroyAllBlocks()
 	{
+		m_modeCache.fill({});
 		m_chains.clear();
 		m_currentChain = nullptr;
 		checkModeChange();

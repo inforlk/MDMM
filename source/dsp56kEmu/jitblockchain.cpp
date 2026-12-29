@@ -104,6 +104,9 @@ namespace dsp56k
 		const auto& e = m_jitCache[_pc];
 		if (!e.block)
 			return false;
+		// code that follows such a block belongs to the mode it leaves, which is only known when it has run
+		if (e.block->getInfo().hasFlag(JitBlockInfo::Flags::ModeChange))
+			return false;
 		return m_jitFuncs[_pc] == e.block->getFunc() || m_jitFuncs[_pc] == &funcRun;
 	}
 

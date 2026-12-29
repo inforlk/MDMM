@@ -4,6 +4,7 @@
 
 #include "types.h"
 
+#include <array>
 #include <set>
 #include <vector>
 #include <unordered_map>
@@ -76,6 +77,9 @@ namespace dsp56k
 		const std::set< TWord>& getLoopEnds() const { return m_loopEnds; }
 
 		static TJitFunc updateRunFunc(const JitCacheEntry& e);
+		// Whether a block that may change the DSP mode calls checkModeChange itself when it ends. Without that it has to
+		// run through funcRunCheckModeChange, which looks the block up and enters the trampoline a second time
+		static bool checksModeChangeItself(const JitBlockInfo& _info);
 
 		auto* getRuntime() { return m_rt; }
 		auto& getRuntimeData() { return m_runtimeData; }
@@ -139,6 +143,16 @@ namespace dsp56k
 
 		std::unordered_map<JitDspMode, std::unique_ptr<JitBlockChain>, DspModeHash> m_chains;
 		JitBlockChain* m_currentChain = nullptr;
+
+		// The chains by a hash of their mode, in front of m_chains: a firmware changes modes thousands of times per second
+		static constexpr uint32_t ModeCacheBits = 6;
+		struct ModeCacheEntry
+		{
+			JitDspMode mode;
+			JitBlockChain* chain = nullptr;
+		};
+		std::array<ModeCacheEntry, 1u << ModeCacheBits> m_modeCache;
+
 		std::vector<std::unique_ptr<JitBlockChain>> m_spareChains;
 
 		CowMemory m_dispatchTemplate;

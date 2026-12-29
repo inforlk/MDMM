@@ -90,7 +90,11 @@ namespace dsp56k
 
 		void setMaxUsedPAddress(const size_t _maxUsedPAddress)
 		{
+			// a block of the table that has become private stays so
+			if(_maxUsedPAddress == m_ensuredPAddress)
+				return;
 			ensureFuncSize(_maxUsedPAddress);
+			m_ensuredPAddress = _maxUsedPAddress;
 		}
 
 		Jit& getJit() const
@@ -131,5 +135,6 @@ namespace dsp56k
 		std::unique_ptr<AsmJitErrorHandler> m_errorHandler;
 
 		size_t m_codeSize = 0;
+		size_t m_ensuredPAddress = ~static_cast<size_t>(0);
 	};
 }

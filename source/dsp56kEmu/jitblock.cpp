@@ -1,5 +1,6 @@
 #include "dsp.h"
 #include "interrupts.h"
+#include "jit.h"
 #include "jitemitter.h"
 #include "jitblock.h"
 
@@ -11,6 +12,8 @@
 
 namespace dsp56k
 {
+	void dspCheckModeChange(JitDspPtr* _jit) noexcept;
+
 	namespace
 	{
 		void dspSkipNopLoopIterations(DSP* _dsp, const TWord _instructions, const TWord _cycles) noexcept
@@ -756,7 +759,8 @@ namespace dsp56k
 					}
 				}
 			}
-			else if(!isLoopBody)
+			// the mode check comes after the block, so one that changes the mode does not jump to another either
+			else if(!isLoopBody && !info.hasFlag(JitBlockInfo::Flags::ModeChange))
 			{
 				if ((info.terminationReason == JitBlockInfo::TerminationReason::ExistingCode || info.terminationReason == JitBlockInfo::TerminationReason::VolatileP))
 				{
@@ -1115,6 +1119,15 @@ namespace dsp56k
 		else if(nonBranchChild)
 		{
 			jumpToChild(nonBranchChild);
+		}
+		else if(Jit::checksModeChangeItself(info))
+		{
+#ifdef HAVE_X86_64
+			// the block has released its frame: the function returns to our caller
+			m_asm.mov(g_funcArgGPs[0], regDspPtr);
+			m_asm.mov(regReturnVal, asmjit::Imm(asmjit::func_as_ptr(&dspCheckModeChange)));
+			m_asm.jmp(regReturnVal);
+#endif
 		}
 		else
 		{

@@ -2,12 +2,30 @@
 
 #include "dsp.h"
 
+#include "dsp56kBase/buildconfig.h"
+
+#ifdef HAVE_SSE
+#	include <emmintrin.h>
+#endif
+
 namespace dsp56k
 {
 	constexpr uint32_t g_aguShift = 1;
 
 	void JitDspMode::initialize(const DSP& _dsp)
 	{
+#ifdef HAVE_SSE
+		// calcAddressingMode for all eight registers: bit 0 = bit 15 of Mn, bit 1 = Mn is $0000 or $ffff
+		static_assert(sizeof(_dsp.regs().m) == 8 * sizeof(uint32_t));
+		const auto* const m = reinterpret_cast<const __m128i*>(_dsp.regs().m.data());
+		const auto lowWords = [](const __m128i _v) { return _mm_srai_epi32(_mm_slli_epi32(_v, 16), 16); };
+		const auto m16 = _mm_packs_epi32(lowWords(_mm_loadu_si128(m)), lowWords(_mm_loadu_si128(m + 1)));
+		const auto sign = _mm_srai_epi16(m16, 15);
+		const auto special = _mm_or_si128(_mm_cmpeq_epi16(m16, _mm_setzero_si128()), _mm_cmpeq_epi16(m16, _mm_set1_epi16(-1)));
+		// one byte per flag, those of a register next to each other
+		const auto flags = _mm_unpacklo_epi8(_mm_packs_epi16(sign, sign), _mm_packs_epi16(special, special));
+		m_mode = static_cast<uint32_t>(_mm_movemask_epi8(flags));
+#else
 		m_mode = 0;
 
 		for(size_t i=0; i<8; ++i)
@@ -16,6 +34,7 @@ namespace dsp56k
 
 			m_mode |= static_cast<uint32_t>(m) << (i << g_aguShift);
 		}
+#endif
 
 		// only the upper 16 bits of the SR are used, the 8 LSBs (CCR) are ignored
 		auto sr = _dsp.regs().sr.toWord() & 0xffff00;
