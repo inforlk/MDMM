@@ -15,7 +15,7 @@ namespace dsp56k
 
 		bool isValid() const { return false; }
 
-		uint8_t* reserveAddressRange(size_t _byteSize) { return nullptr; }
+		uint8_t* reserveAddressRange(size_t _byteSize, const void* _near = nullptr) { return nullptr; }
 		bool createBackingStore(size_t _byteSize) { return false; }
 		void* mapRegion(size_t _backingByteOffset, size_t _byteSize, void* _targetAddr) { return nullptr; }
 		bool unmapRegion(void* _addr) { return false; }
@@ -42,7 +42,8 @@ namespace dsp56k
 		MmuHelper& operator=(MmuHelper&&) = delete;
 
 		// Reserve a contiguous virtual address range without committing physical memory
-		uint8_t* reserveAddressRange(size_t _byteSize);
+		// _near: if possible, every address of the range is reachable from there with a signed 32 bit displacement
+		uint8_t* reserveAddressRange(size_t _byteSize, const void* _near = nullptr);
 
 		// Create a backing store (page file / shared memory) of the given size
 		bool createBackingStore(size_t _byteSize);

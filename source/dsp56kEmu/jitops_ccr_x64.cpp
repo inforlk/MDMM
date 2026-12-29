@@ -303,30 +303,83 @@ namespace dsp56k
 		copyBitToCCR(_alu, 23, CCRB_N);
 	}
 
+	bool JitOps::ccr_eunz_update(const JitReg64& _alu)
+	{
+		if constexpr (!g_leftAlignedAlu)
+			return false;
+
+		const auto* mode = m_block.getMode();
+
+		if(!mode || mode->testSR(SRB_S0) || mode->testSR(SRB_S1))
+			return false;
+
+		// V: a left aligned accumulator is its own sign extension, see ccr_v_update, so the bit stays cleared
+
+		const auto sr = r32(m_dspRegs.getSR(JitDspRegs::ReadWrite));
+
+		// E, U and N only depend on bits 55 to 46 of the accumulator, the upper ten of the host register
+		auto table = m_block.dspRegPool().makeDspPtr(m_block.eunFlags().data(), sizeof(uint8_t));
+
+		if(!isValid(table))
+			return false;
+
+		const RegScratch r(m_block);
+
+		m_asm.mov(r64(r), _alu);
+		m_asm.shr(r64(r), asmjit::Imm(64 - JitRuntimeData::EunBits));
+		table.setIndex(r64(r), 0);
+		m_asm.or_(sr.r8(), table);
+
+		m_asm.xor_(r32(r), r32(r));
+		m_asm.and_(_alu, asmjit::Imm(~static_cast<int64_t>(0xff)));		// as mask56
+		m_asm.setz(r32(r).r8());
+		static_assert(CCRB_Z == 2);
+		m_asm.lea(sr, asmjit::x86::ptr(r64(sr), r64(r), CCRB_Z, 0));
+
+		ccr_clearDirty(static_cast<CCRMask>(CCR_E | CCR_U | CCR_N | CCR_Z | CCR_V));
+		return true;
+	}
+
 	void JitOps::ccr_s_update(const JitReg64& _alu)
 	{
+		const auto* mode = m_block.getMode();
+
+		if(mode)
+		{
+			// The bit is sticky and most programs never clear it, so what sets it is out of line
+			const uint32_t bit = 46 + g_aluBitOffset + (mode->testSR(SRB_S1) ? 1 : 0) - (mode->testSR(SRB_S0) ? 1 : 0);
+
+			const RegScratch temp(m_block);
+			const auto sr = m_dspRegs.getSR(JitDspRegs::ReadWrite).r8();
+			const auto update = m_asm.newLabel();
+			const auto done = m_asm.newLabel();
+
+			ccr_clearDirty(CCR_S);
+
+			m_asm.test(sr, asmjit::Imm(CCR_S));
+			m_asm.jz(update);
+			m_asm.bind(done);
+
+			m_block.addColdCode([a = &m_asm, alu = _alu, t = r32(temp), bit, sr, update, done]()
+			{
+				// set if the two bits differ, which is an odd number of ones
+				a->bind(update);
+				a->ror(r64(t), alu, bit - 1);
+				a->and_(t, asmjit::Imm(3));
+				a->inc(t);						// 1, 2, 3, 4: bit 1 is set for the two in the middle
+				a->and_(t, asmjit::Imm(2));
+				a->shl(t, asmjit::Imm(CCRB_S - 1));
+				a->or_(sr, t.r8());
+				a->jmp(done);
+			});
+			return;
+		}
+
 		const auto exit = m_asm.newLabel();
 
 		m_asm.bitTest(m_dspRegs.getSR(JitDspRegs::Read), CCRB_S);
 		m_asm.jnz(exit);
 
-		const auto* mode = m_block.getMode();
-
-		if(mode)
-		{
-			uint32_t bit = 46 + g_aluBitOffset + (mode->testSR(SRB_S1) ? 1 : 0) - (mode->testSR(SRB_S0) ? 1 : 0);
-
-			const RegGP bit46(m_block);
-			m_asm.copyBitToReg(bit46, _alu, bit);
-
-			const RegGP temp(m_block);
-			m_asm.copyBitToReg(temp, _alu, bit - 1);
-
-			m_asm.xor_(temp, bit46.get());
-
-			ccr_update(temp, CCRB_S);
-		}
-		else
 		{
 			const RegGP bit(m_block);
 			m_asm.mov(bit, asmjit::Imm(46 + g_aluBitOffset));

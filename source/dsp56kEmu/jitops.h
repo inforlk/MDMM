@@ -491,6 +491,9 @@ namespace dsp56k
 		void transfer24ToAlu(TWord _alu, const DspValue& _src, bool _sourceIs8Bit = false) const;
 		void transferSaturation24(const JitReg64& _dst, const JitReg64& _src);
 		void transferSaturation48(const JitReg64& _dst, const JitReg64& _src);
+#ifndef HAVE_ARM64
+		void limitOutOfLine(const JitRegGP& _dst, const JitRegGP& _temp, uint32_t _signBit, uint64_t _max);
+#endif
 
 		// Sixteen-bit Arithmetic mode bus transfers (FM 3.5.1)
 		bool isSixteenBitArithmetic() const;
@@ -543,6 +546,9 @@ namespace dsp56k
 		void ccr_n_update_by47(const JitReg64& _alu);
 		void ccr_n_update_by23(const JitReg64& _alu);
 		void ccr_s_update(const JitReg64& _alu);
+#ifndef HAVE_ARM64
+		bool ccr_eunz_update(const JitReg64& _alu);
+#endif
 		void ccr_l_update_by_v();
 
 		// V is overwritten while L is a sticky OR of V, so where both are written together they can be

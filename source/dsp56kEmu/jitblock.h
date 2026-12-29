@@ -66,6 +66,9 @@ namespace dsp56k
 		// JIT code writes these
 		uint32_t& pMemWriteAddress() { return m_runtimeData.m_pMemWriteAddress; }
 		uint32_t& pMemWriteValue() { return m_runtimeData.m_pMemWriteValue; }
+#ifndef HAVE_ARM64
+		const auto& eunFlags() const { return m_runtimeData.m_eunFlags; }
+#endif
 
 		void setNextPC(const DspValue& _pc);
 

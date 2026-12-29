@@ -545,7 +545,8 @@ namespace dsp56k
 				// the block pushes as its return address - a "jsset #n,x:pp,handler" style
 				// vector would then return INTO the following vector slot instead of into
 				// the interrupted code.
-				const auto pcReg = m_dspRegPool.get(PoolReg::DspPC, true, true);
+				const auto keepsPC = fastInterruptMode != JitOps::FastInterruptMode::None;
+				const auto pcReg = m_dspRegPool.get(PoolReg::DspPC, keepsPC, true);
 
 				const SkipLabel skip(m_asm);
 

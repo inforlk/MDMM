@@ -20,6 +20,22 @@
 
 namespace dsp56k
 {
+	namespace
+	{
+		// Addresses that a signed 32 bit displacement reaches from _near and from what is close to it
+		void getNearRange(uintptr_t& _lowest, uintptr_t& _highest, const void* const _near)
+		{
+			constexpr uintptr_t distance = static_cast<uintptr_t>(sizeof(uintptr_t) == 8 ? 0x78000000 : 0x38000000);
+			constexpr uintptr_t granularity = 0x10000;
+			constexpr uintptr_t first = 0x100000;
+
+			const auto address = reinterpret_cast<uintptr_t>(_near) & ~(granularity - 1);
+
+			_lowest = address > distance + first ? address - distance : first;
+			_highest = address + distance;
+		}
+	}
+
 	MmuHelper::~MmuHelper()
 	{
 		releaseAll();
@@ -88,13 +104,33 @@ namespace dsp56k
 
 	// ---- MmuHelper Windows implementation ----
 
-	uint8_t* MmuHelper::reserveAddressRange(const size_t _byteSize)
+	uint8_t* MmuHelper::reserveAddressRange(const size_t _byteSize, const void* const _near)
 	{
 		auto& api = PlaceholderApi::instance();
 
 		if (api.isSupported())
 		{
-			auto* res = static_cast<uint8_t*>(api.virtualAlloc2(nullptr, nullptr, _byteSize, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0));
+			uint8_t* res = nullptr;
+
+			if (_near)
+			{
+				uintptr_t lowest, highest;
+				getNearRange(lowest, highest, _near);
+
+				MEM_ADDRESS_REQUIREMENTS requirements{};
+				requirements.LowestStartingAddress = reinterpret_cast<void*>(lowest);
+				requirements.HighestEndingAddress = reinterpret_cast<void*>(highest - 1);
+
+				MEM_EXTENDED_PARAMETER parameter{};
+				parameter.Type = MemExtendedParameterAddressRequirements;
+				parameter.Pointer = &requirements;
+
+				res = static_cast<uint8_t*>(api.virtualAlloc2(nullptr, nullptr, _byteSize, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, &parameter, 1));
+			}
+
+			if (!res)
+				res = static_cast<uint8_t*>(api.virtualAlloc2(nullptr, nullptr, _byteSize, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0));
+
 			if (res)
 			{
 				m_basePtr = res;
@@ -206,9 +242,37 @@ namespace dsp56k
 
 #else // Linux / macOS
 
-	uint8_t* MmuHelper::reserveAddressRange(const size_t _byteSize)
+	uint8_t* MmuHelper::reserveAddressRange(const size_t _byteSize, const void* const _near)
 	{
-		auto* ptr = mmap(nullptr, _byteSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, InvalidHandle, 0);
+		void* ptr = MAP_FAILED;
+
+		if (_near)
+		{
+			uintptr_t lowest, highest;
+			getNearRange(lowest, highest, _near);
+
+			// an address is only a hint, the system picks another one if it is in use
+			constexpr uintptr_t step = 0x4000000;
+
+			for (auto address = highest - _byteSize; highest - lowest > _byteSize && address >= lowest + step && ptr == MAP_FAILED; address -= step)
+			{
+				ptr = mmap(reinterpret_cast<void*>(address), _byteSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, InvalidHandle, 0);
+
+				if (ptr == MAP_FAILED)
+					break;
+
+				const auto res = reinterpret_cast<uintptr_t>(ptr);
+
+				if (res >= lowest && res + _byteSize <= highest)
+					break;
+
+				munmap(ptr, _byteSize);
+				ptr = MAP_FAILED;
+			}
+		}
+
+		if (ptr == MAP_FAILED)
+			ptr = mmap(nullptr, _byteSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, InvalidHandle, 0);
 		if (ptr == MAP_FAILED)
 		{
 			LOG("MmuHelper: mmap failed to reserve address range");

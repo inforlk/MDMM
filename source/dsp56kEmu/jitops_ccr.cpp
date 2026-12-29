@@ -74,6 +74,14 @@ namespace dsp56k
 	{
 		CcrBatchUpdate u(*this, _dirtyBits);
 
+#ifndef HAVE_ARM64
+		constexpr auto eunz = CCR_E | CCR_U | CCR_N | CCR_Z;
+
+		// The usual case after an ALU operation: all of them and no scaling
+		if((_dirtyBits & eunz) == eunz && (_dirtyBits & ~(eunz | CCR_V)) == 0 && ccr_eunz_update(_alu))
+			return;
+#endif
+
 		if(_dirtyBits & CCR_V)
 		{
 			ccr_v_update(_alu);

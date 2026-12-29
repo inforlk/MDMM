@@ -61,7 +61,7 @@ range of SRAM through a second set of addresses, again shared by X, Y and P.
 
 namespace dsp56k
 {
-	MemoryBuffer::MemoryBuffer(TWord _pSize, TWord _xySize, TWord _externalMemAddress, const std::vector<MemoryMirror>& _mirrors)
+	MemoryBuffer::MemoryBuffer(TWord _pSize, TWord _xySize, TWord _externalMemAddress, const std::vector<MemoryMirror>& _mirrors, const void* const _near)
 	{
 		const auto usedAreaSize = std::max(_pSize, _xySize);
 
@@ -91,7 +91,7 @@ namespace dsp56k
 		// we add a block above the external memory that every invalid DSP address will point into
 		constexpr auto totalAddressRange = 3 * totalDspAreaByteSize;
 
-		auto* basePtr = reinterpret_cast<TWord*>(m_mmu.reserveAddressRange(totalAddressRange));
+		auto* basePtr = reinterpret_cast<TWord*>(m_mmu.reserveAddressRange(totalAddressRange, _near));
 
 		if(!basePtr)
 			return;

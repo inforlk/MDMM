@@ -60,7 +60,9 @@ namespace dsp56k
 		const auto pSize = calcPMemSize(_memSizeP, _memSizeXY, _brigedMemoryAddress);
 		const auto xySize = calcXYMemSize(_memSizeXY, _brigedMemoryAddress);
 
-		m_mmuBuffer.reset(new MemoryBuffer(pSize, xySize, _brigedMemoryAddress, _mirrors));
+		// A DSP is usually a neighbor of its memory object. Generated code then addresses the memory relative to the DSP
+		// instead of loading a 64 bit address in front of every access
+		m_mmuBuffer.reset(new MemoryBuffer(pSize, xySize, _brigedMemoryAddress, _mirrors, this));
 
 		if(m_mmuBuffer->isValid())
 		{

@@ -288,7 +288,10 @@ namespace dsp56k
 				{
 					if(i < rwInfo.opCount())
 					{
-						if(rwInfo.isWrite(i) && !rwInfo.isRead(i))
+						// x86: writing 8 or 16 bits of a register keeps the rest of it, so what it held is still needed
+						const auto isPartialWrite = inst->op(i).as<asmjit::BaseReg>().size() < 4;
+
+						if(rwInfo.isWrite(i) && !rwInfo.isRead(i) && !isPartialWrite)
 							liveRegs.clr(idx);
 						if(rwInfo.isRead(i))
 							liveRegs.set(idx);

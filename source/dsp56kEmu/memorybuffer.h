@@ -20,7 +20,7 @@ namespace dsp56k
 	class MemoryBuffer
 	{
 	public:
-		MemoryBuffer(TWord _pSize, TWord _xySize, TWord _externalMemAddress, const std::vector<MemoryMirror>& _mirrors) {}
+		MemoryBuffer(TWord _pSize, TWord _xySize, TWord _externalMemAddress, const std::vector<MemoryMirror>& _mirrors, const void* _near = nullptr) {}
 		~MemoryBuffer() {}
 
 		bool isValid() const { return false; }
@@ -33,7 +33,7 @@ namespace dsp56k
 	class MemoryBuffer
 	{
 	public:
-		MemoryBuffer(TWord _pSize, TWord _xySize, TWord _externalMemAddress, const std::vector<MemoryMirror>& _mirrors);
+		MemoryBuffer(TWord _pSize, TWord _xySize, TWord _externalMemAddress, const std::vector<MemoryMirror>& _mirrors, const void* _near = nullptr);
 		~MemoryBuffer() = default;
 
 		bool isValid() const { return m_isValid; }

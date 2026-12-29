@@ -253,6 +253,21 @@ namespace dsp56k
 			m_asm.sar(_dst, asmjit::Imm(24));
 		}
 
+		if(mode && !mode->testSR(SRB_S1))
+		{
+			// 32 bits are enough: does the value survive a sign extension from 24 bits?
+			const auto dst = r32(_dst);
+			const RegScratch scratch(m_block);
+			const auto t = r32(scratch);
+
+			m_asm.mov(t, dst);
+			m_asm.shl(t, asmjit::Imm(8));
+			m_asm.sar(t, asmjit::Imm(8));
+			m_asm.cmp(t, dst);
+			limitOutOfLine(dst, t, 31, 0x7fffff);
+			m_asm.and_(dst, asmjit::Imm(0x00ffffff));
+		}
+		else
 		{
 			// Scale Up leaves 33 significant bits, which a 32 bit compare truncates, so the limit took the wrong sign
 			const bool wide = !mode || mode->testSR(SRB_S1);
@@ -391,27 +406,38 @@ namespace dsp56k
 		}
 
 		{
-			const RegGP tester(m_block);
-			m_asm.mov(r64(tester), r64(_dst));
-
-			{
-				const RegScratch minmax(m_block);
-
-				// lower limit
-				m_asm.mov(minmax, 0xffff800000000000);
-				m_asm.cmp(tester, minmax);
-				m_asm.cmovl(_dst, minmax);
-
-				// upper limit
-				m_asm.not_(minmax); // = 0x00007fffffffffff
-				m_asm.cmp(tester, minmax);
-				m_asm.cmovg(_dst, minmax);
-			}
-
-			m_asm.cmp(r64(tester), r64(_dst));
-			ccr_update_ifNotZero(CCRB_L);
+			// does the value survive a sign extension from 48 bits?
+			const RegScratch t(m_block);
+			m_asm.mov(r64(t), r64(_dst));
+			m_asm.shl(r64(t), asmjit::Imm(16));
+			m_asm.sar(r64(t), asmjit::Imm(16));
+			m_asm.cmp(r64(t), r64(_dst));
+			limitOutOfLine(r64(_dst), r64(t), 63, 0x7fffffffffff);
 			m_dspRegs.mask48(r64(_dst));
 		}
+	}
+
+	void JitOps::limitOutOfLine(const JitRegGP& _dst, const JitRegGP& _temp, const uint32_t _signBit, const uint64_t _max)
+	{
+		// The value is limited if the comparison in front of this was not equal. That is rare
+		ccr_clearDirty(CCR_L);
+
+		const auto sr = m_dspRegs.getSR(JitDspRegs::ReadWrite).r8();
+		const auto limit = m_asm.newLabel();
+		const auto done = m_asm.newLabel();
+
+		m_asm.jnz(limit);
+		m_asm.bind(done);
+
+		m_block.addColdCode([a = &m_asm, _dst, _temp, _signBit, _max, sr, limit, done]()
+		{
+			a->bind(limit);
+			a->sar(_dst, asmjit::Imm(_signBit));		// 0 or -1
+			a->mov(_temp, asmjit::Imm(_max));
+			a->xor_(_dst, _temp);
+			a->or_(sr, asmjit::Imm(CCR_L));
+			a->jmp(done);
+		});
 	}
 }
 
