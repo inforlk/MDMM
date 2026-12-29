@@ -2,6 +2,7 @@
 
 #include "mdComputerKeyboard.h"
 #include "mdController.h"
+#include "mdKeyState.h"
 #include "mdPanelAffordances.h"
 #include "mdPluginProcessor.h"
 #include "mdSettingsAudioInput.h"
@@ -1340,7 +1341,7 @@ namespace mdJucePlugin
 
 	bool Editor::releaseInactivePanelKeys(const juce::ModifierKeys, const int _releasedNativeKeyCode)
 	{
-		if(!juce::KeyPress::isKeyCurrentlyDown(juce::KeyPress::escapeKey))
+		if(!isKeyDown(juce::KeyPress::escapeKey))
 			m_escapeUsed = false;
 		if(m_keyboardPanelKeys.empty()) return false;
 		if(!panelKeyboardAllowed() || !getRmlComponent()->hasKeyboardFocus(true))
@@ -1356,7 +1357,7 @@ namespace mdJucePlugin
 			// and JUCE clears its Mac key cache on modifier changes. Only the
 			// matching native key-up or cancellation may end a native hold.
 			const bool down = key.nativeKeyCode >= 0 ? key.nativeKeyCode != _releasedNativeKeyCode
-				: juce::KeyPress::isKeyCurrentlyDown(key.keyCode);
+				: isKeyDown(key.keyCode);
 			if(!down)
 			{
 				setPanelKey(key.keyCode, false);

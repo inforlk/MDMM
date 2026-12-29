@@ -69,6 +69,7 @@ namespace mdJucePlugin
 		if(!processor.supportsStartupMemory())
 			return;
 
+		const auto standalone = processor.isStandalone();
 		const auto selected = processor.getSelectedStartupMemory();
 		const auto names = processor.getStartupMemories();
 		juceRmlUi::Menu startup;
@@ -80,10 +81,19 @@ namespace mdJucePlugin
 					{ return processor.selectStartupMemory(_n, _e); }, _name);
 			});
 		};
-		addSelection("Factory memory", {});
-		for(const auto& name : names)
-			addSelection(name, name);
-		startup.addSeparator();
+		if(standalone)
+		{
+			for(const auto& name : names)
+				startup.addEntry("Load " + name.toStdString(), [this, name] { confirmMemoryLoad(name); });
+		}
+		else
+		{
+			addSelection("Factory memory", {});
+			for(const auto& name : names)
+				addSelection(name, name);
+		}
+		if(!standalone || !names.isEmpty())
+			startup.addSeparator();
 		startup.addEntry("Save this machine's memory as...", [this, &processor, selected]
 		{
 			chooseName("Name this memory", processor.getStartupMemoryFolder(), ".state",
@@ -97,13 +107,13 @@ namespace mdJucePlugin
 			{
 				remove.addEntry(name.toStdString(), [this, &processor, name]
 				{
-					confirmRemoval("startup memory", name, [&processor](const juce::String& _n, juce::String& _e)
+					confirmRemoval("saved memory", name, [&processor](const juce::String& _n, juce::String& _e)
 						{ return processor.deleteStartupMemory(_n, _e); });
 				});
 			}
 			startup.addSubMenu("Delete", std::move(remove));
 		}
-		_menu.addSubMenu("New instances start with", std::move(startup));
+		_menu.addSubMenu(standalone ? "Saved memories" : "New instances start with", std::move(startup));
 	}
 
 	void PluginEditorState::addKitMenu(juceRmlUi::Menu& _menu)
@@ -203,6 +213,24 @@ namespace mdJucePlugin
 		});
 	}
 
+	void PluginEditorState::confirmMemoryLoad(const juce::String& _name)
+	{
+		juce::MessageManager::callAsync([this, _name]
+		{
+			genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Question, m_processor.getProperties().name,
+				("Load \"" + _name + "\"?\n\nIt replaces the kits, patterns, songs and settings now in the machine.")
+					.toStdString(),
+				[this, _name](const genericUI::MessageBox::Result _result)
+				{
+					if(_result != genericUI::MessageBox::Result::Yes)
+						return;
+					auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+					run([&processor](const juce::String& _n, juce::String& _e)
+						{ return processor.loadStartupMemory(_n, _e); }, _name);
+				});
+		});
+	}
+
 	void PluginEditorState::addPanelMenu(juceRmlUi::Menu& _menu)
 	{
 		juceRmlUi::Menu panel;
@@ -242,7 +270,8 @@ namespace mdJucePlugin
 		juceRmlUi::Menu tempo;
 		tempo.addEntry("Internal", external.has_value(), external == false,
 			[&processor] { processor.setTempoExternal(false); });
-		tempo.addEntry("External (DAW)", external.has_value(), external == true,
+		tempo.addEntry(processor.isStandalone() ? "External (MIDI clock)" : "External (DAW)",
+			external.has_value(), external == true,
 			[&processor] { processor.setTempoExternal(true); });
 		_menu.addSubMenu("Tempo sync", std::move(tempo));
 		addKitMenu(_menu);

@@ -66,13 +66,16 @@ namespace mdJucePlugin
 
 		// The memories new plug-in instances can start with, instead of factory memory. One is
 		// written only when the user asks for it, and a project that the host loads always replaces
-		// it. The standalone app has none, it already resumes where it was closed.
+		// it. The standalone app resumes where it was closed, so there they are loaded into the running machine instead.
 		bool supportsStartupMemory() const;
+		bool isStandalone() const { return wrapperType == juce::AudioProcessor::wrapperType_Standalone; }
+		// Replaces the memory of the running machine, as loading a project does.
+		bool loadStartupMemory(const juce::String& _name, juce::String& _error);
 		const juce::File& getStartupMemoryFolder() const { return m_startupMemoryFolder; }
 		juce::StringArray getStartupMemories() const;
 		juce::String getSelectedStartupMemory() const;	// empty: factory memory
 		bool selectStartupMemory(const juce::String& _name, juce::String& _error);
-		bool saveStartupMemory(const juce::String& _name, juce::String& _error);	// and select it
+		bool saveStartupMemory(const juce::String& _name, juce::String& _error);	// and select it in the plug-in
 		bool deleteStartupMemory(const juce::String& _name, juce::String& _error);
 
 		// A library of kits kept as files, shared by all projects. Loading one replaces the machine's current kit,

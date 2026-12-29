@@ -30,6 +30,7 @@ namespace mdJucePlugin
 		// Native windows, opened once the Rml menu has closed.
 		void chooseName(const juce::String& _title, const juce::File& _folder, const juce::String& _extension,
 			const juce::String& _suggestion, NamedAction _save);
+		void confirmMemoryLoad(const juce::String& _name);
 		void confirmRemoval(const juce::String& _what, const juce::String& _name, NamedAction _delete);
 
 		std::unique_ptr<genericUI::MessageBox::FileDialog> m_nameDialog;

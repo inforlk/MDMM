@@ -1495,7 +1495,7 @@ namespace mdJucePlugin
 
 	bool AudioPluginAudioProcessor::supportsStartupMemory() const
 	{
-		return m_startupMemoryFolder != juce::File() && wrapperType != juce::AudioProcessor::wrapperType_Standalone;
+		return m_startupMemoryFolder != juce::File();
 	}
 
 	juce::File AudioPluginAudioProcessor::getStartupMemoryFile(const juce::String& _name) const
@@ -1535,7 +1535,7 @@ namespace mdJucePlugin
 		_error.clear();
 		if(!supportsStartupMemory())
 		{
-			_error = "A startup memory is only available in the plug-in.";
+			_error = "This instance has no folder for saved memories.";
 			return false;
 		}
 		if(_name.isNotEmpty() && !getStartupMemoryFile(_name).existsAsFile())
@@ -1553,7 +1553,7 @@ namespace mdJucePlugin
 	void AudioPluginAudioProcessor::applyStartupMemory(md::Device& _device) const
 	{
 		// An image handed to the constructor is what the caller wants to run.
-		if(!m_initialPatchRam.empty())
+		if(!m_initialPatchRam.empty() || isStandalone())
 			return;
 		const auto name = getSelectedStartupMemory();
 		if(name.isEmpty())
@@ -1574,7 +1574,7 @@ namespace mdJucePlugin
 		_error.clear();
 		if(!supportsStartupMemory())
 		{
-			_error = "A startup memory is only available in the plug-in.";
+			_error = "This instance has no folder for saved memories.";
 			return false;
 		}
 		if(!isUsableFileName(_name))
@@ -1604,7 +1604,58 @@ namespace mdJucePlugin
 			_error = "Could not write " + file.getFullPathName();
 			return false;
 		}
-		return selectStartupMemory(_name, _error);
+		return isStandalone() || selectStartupMemory(_name, _error);
+	}
+
+	bool AudioPluginAudioProcessor::loadStartupMemory(const juce::String& _name, juce::String& _error)
+	{
+		_error.clear();
+		const auto file = getStartupMemoryFile(_name);
+		std::vector<uint8_t> memory;
+		if(!supportsStartupMemory() || !baseLib::filesystem::readFile(memory, file.getFullPathName().toStdString())
+			|| memory.empty())
+		{
+			_error = "Could not read " + file.getFullPathName();
+			return false;
+		}
+		if(!getPlugin().withDeviceLocked([](synthLib::Device* const _device)
+		{
+			const auto* const device = dynamic_cast<const md::Device*>(_device);
+			return device && device->isValid() && !device->isProjectStateRestorePending()
+				&& !device->getHardware().isFactoryFlashInitializationExpected();
+		}))
+		{
+			_error = "Wait until the machine has finished starting, then try again.";
+			return false;
+		}
+
+		// A project with this memory and, for all else that a project without it would reset, what is in use now.
+		std::vector<uint8_t> framed{1, synthLib::StateTypeGlobal};
+		framed.insert(framed.end(), memory.begin(), memory.end());
+		const auto board = getBoardTracks();
+		baseLib::BinaryStream chunks;
+		{
+			baseLib::ChunkWriter chunk(chunks, "MIDI", 1);
+			chunks.write(framed);
+		}
+		{
+			baseLib::ChunkWriter chunk(chunks, "SEQV", 1);
+			chunks.write(std::vector<uint8_t>(board.begin(), board.end()));
+		}
+		{
+			baseLib::ChunkWriter chunk(chunks, "RAMF", 1);
+			chunks.write(static_cast<uint8_t>(getRamRecordingMode()));
+		}
+		std::vector<uint8_t> customData;
+		chunks.toVector(customData);
+		{
+			const std::lock_guard lock(m_replacedKitMutex);
+			m_replacedKit.reset();
+		}
+		if(loadCustomData(customData))
+			return true;
+		_error = "The memory could not be loaded.";
+		return false;
 	}
 
 	bool AudioPluginAudioProcessor::deleteStartupMemory(const juce::String& _name, juce::String& _error)

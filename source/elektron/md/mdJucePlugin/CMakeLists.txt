@@ -15,7 +15,7 @@ endif()
 add_compile_definitions(MDMM_DIAGNOSTICS_REVISION="${MDMM_DIAGNOSTICS_REVISION}")
 
 # Shown in the settings, to tell this fork from the original plug-ins.
-set(MDMM_FORK_VERSION "1.0.2")
+set(MDMM_FORK_VERSION "1.0.3")
 add_compile_definitions(MDMM_FORK_VERSION="${MDMM_FORK_VERSION}")
 
 set(SOURCES
@@ -23,6 +23,7 @@ set(SOURCES
 	mdController.cpp mdController.h
 	mdEditor.cpp mdEditor.h
 	mdFrontPanelPresentation.h
+	mdKeyState.cpp mdKeyState.h
 	mdLcdGesture.h
 	mdLcdInteractionModel.cpp mdLcdInteractionModel.h
 	mdLcdViewport.h

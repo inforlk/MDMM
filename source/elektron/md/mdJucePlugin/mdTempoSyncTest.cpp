@@ -42,10 +42,11 @@ namespace
 
 	struct Instance
 	{
-		Instance(const md::MachineModel _model, const juce::File& _home)
+		Instance(const md::MachineModel _model, const juce::File& _home, const bool _hasPlayHead = true)
 			: processor(_model, config(_home), false), audioProcessor(processor), audio(2, g_blockSize)
 		{
-			audioProcessor.setPlayHead(&playHead);
+			if(_hasPlayHead)
+				audioProcessor.setPlayHead(&playHead);
 			audioProcessor.prepareToPlay(48000.0, g_blockSize);
 		}
 
@@ -63,6 +64,13 @@ namespace
 			for(int block = 0; block < static_cast<int>(_seconds * 48000.0 / g_blockSize); ++block)
 			{
 				audio.clear();
+				if(midiClockBpm > 0.0)
+				{
+					// 24 clocks to a beat, as a MIDI input delivers them to the standalone app.
+					for(; clockPosition < g_blockSize; clockPosition += 48000.0 * 60.0 / 24.0 / midiClockBpm)
+						midi.addEvent(juce::MidiMessage::midiClock(), static_cast<int>(clockPosition));
+					clockPosition -= g_blockSize;
+				}
 				audioProcessor.processBlock(audio, midi);
 				midi.clear();
 				playHead.ppq += playHead.bpm / 60.0 * g_blockSize / 48000.0;
@@ -118,6 +126,8 @@ namespace
 		PlayHead playHead;
 		juce::AudioBuffer<float> audio;
 		juce::MidiBuffer midi;
+		double midiClockBpm = 0.0;
+		double clockPosition = 0.0;
 	};
 
 	void verify(const md::MachineModel _model)
@@ -186,6 +196,22 @@ namespace
 			restored = processor.isTempoExternal() == true;
 		}
 		require(restored, name + "the project did not keep the setting");
+
+		// The standalone app has no host position: a MIDI clock sets the tempo.
+		Instance app(_model, home, false);
+		app.process(16.0);
+		app.audioProcessor.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+		for(int second = 0; second < 40 && app.processor.isTempoExternal() != true; ++second)
+			app.process(1.0);
+		app.process(15.0);
+		app.midi.addEvent(juce::MidiMessage::midiStart(), 0);
+		app.midiClockBpm = 150.0;
+		if(!machinedrum)
+			app.play();	// its factory settings do not follow a MIDI start
+		app.process(1.0);
+		const auto bpm = app.playedBpm();
+		std::cout << "  " << name << "external, MIDI clock at 150: " << bpm << " bpm\n";
+		require(std::fabs(bpm - 150.0) < 8.0, name + "a MIDI clock did not set the tempo");
 		std::cout << "mdTempoSyncTest: " << name << "PASS\n";
 	}
 

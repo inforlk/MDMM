@@ -249,6 +249,44 @@ namespace
 				&& upgraded.processor.getStartupMemories().isEmpty(), name + "it was not deleted");
 		}
 
+		// The standalone app ignores the choice made for new plug-ins, and loads a saved memory while it runs.
+		{
+			{
+				Instance plugin(_model, home);
+				loadProject(plugin, project);
+				plugin.process(16.0);
+				require(plugin.processor.saveStartupMemory("Live", error), name + "save failed: " + error.toStdString());
+			}
+			juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+			Instance app(_model, home);
+			juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+			require(app.processor.isStandalone() && app.processor.getStartupMemories() == juce::StringArray("Live"),
+				name + "the standalone app does not list the saved memories");
+			require(app.patchRam() != editedRam, name + "the standalone app started with the plug-ins' memory");
+			app.process(16.0);
+			require(app.processor.saveStartupMemory("App", error), name + "save failed: " + error.toStdString());
+			require(app.processor.getSelectedStartupMemory() == "Live",
+				name + "saving in the standalone app changed what new plug-ins start with");
+			require(!app.processor.loadStartupMemory("Missing", error) && error.isNotEmpty(),
+				name + "a missing memory was loaded");
+			const auto mode = app.processor.getRamRecordingMode();
+			require(app.processor.loadStartupMemory("Live", error), name + "load failed: " + error.toStdString());
+			for(int second = 0; second < 40; ++second)
+			{
+				app.process(1.0);
+				(void)app.processor.serviceProjectStateRestore();
+				if(app.device([](md::Device& _d) { return !_d.isProjectStateRestorePending(); }))
+					break;
+			}
+			const auto reference = Instance(_model, home).patchRam();
+			const auto current = app.patchRam();
+			size_t differences = 0;
+			for(size_t i = 0; i < current.size(); ++i)
+				differences += current[i] != reference[i];
+			require(differences < current.size() / 100, name + "the running machine did not get the saved memory");
+			require(app.processor.getRamRecordingMode() == mode, name + "loading a memory changed the RAM recording mode");
+		}
+
 		Instance isolated(_model, {});
 		require(!isolated.processor.supportsStartupMemory(),
 			name + "an instance without a data folder offered a startup memory");

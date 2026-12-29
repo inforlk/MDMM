@@ -18,6 +18,10 @@
 #include <tuple>
 #include <vector>
 
+#if JUCE_WINDOWS
+extern "C" __declspec(dllimport) void __stdcall keybd_event(unsigned char, unsigned char, unsigned long, uintptr_t);
+#endif
+
 namespace juceRmlUi
 {
 	struct RenderingTestAccess
@@ -906,6 +910,29 @@ int main()
 			expectPackets({{packet.row, 0}}, "a navigation key was not let go");
 		}
 		require(!peer->handleKeyPress(juce::KeyPress(juce::KeyPress::spaceKey)), "another key was taken from the host");
+#if JUCE_WINDOWS
+		// An arrow that is really down stays held while the presentation timer looks at the keyboard.
+		phase = "held arrow with presentation polling";
+		{
+			constexpr unsigned long extendedKey = 1, keyUp = 2;
+			constexpr unsigned char vkRight = 0x27;
+			const auto right = *md::panelPacket(model, md::PanelControl::Right);
+			keybd_event(vkRight, 0, extendedKey, 0);
+			juce::Thread::sleep(50);
+			peer->handleKeyPress(juce::KeyPress(juce::KeyPress::rightKey));
+			for(int tick = 0; tick < 10; ++tick)
+			{
+				mdJucePlugin::EditorIdentityTestAccess::poll(*editor, 0);
+				juce::Thread::sleep(10);
+			}
+			const auto held = capture.drain();
+			keybd_event(vkRight, 0, extendedKey | keyUp, 0);
+			juce::Thread::sleep(50);
+			require(held == std::vector<md::PanelPacket>{right}, "a held arrow was let go");
+			mdJucePlugin::EditorIdentityTestAccess::poll(*editor, 0);
+			expectPackets({{right.row, 0}}, "the arrow was not let go");
+		}
+#endif
 		// An Escape that lets go of something is not EXIT as well.
 		peer->handleKeyPress(juce::KeyPress(juce::KeyPress::upKey));
 		capture.drain();

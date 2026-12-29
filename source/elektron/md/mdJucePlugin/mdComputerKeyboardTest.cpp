@@ -1,4 +1,5 @@
 #include "mdComputerKeyboard.h"
+#include "mdKeyState.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -146,10 +147,24 @@ namespace
 	}
 }
 
+namespace
+{
+	void testWindowsKeyCodes()
+	{
+		using mdJucePlugin::windowsVirtualKey;
+		// VK_LEFT to VK_DOWN and VK_F1 as JUCE codes; Enter, Escape and characters stay with JUCE.
+		for(const int key : {0x25, 0x26, 0x27, 0x28, 0x70})
+			require(windowsVirtualKey(key | 0x10000) == key, "an arrow or function key kept JUCE's extended bit");
+		for(const int key : {0x0d, 0x1b, int('Q'), int('1')})
+			require(!windowsVirtualKey(key), "a character was taken for a virtual key");
+	}
+}
+
 int main()
 {
 	try
 	{
+		testWindowsKeyCodes();
 		testMatching();
 		testBindMovesKey();
 		testText();
