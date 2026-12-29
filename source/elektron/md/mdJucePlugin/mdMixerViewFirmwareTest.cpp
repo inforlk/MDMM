@@ -30,6 +30,7 @@ namespace mdJucePlugin
 		{
 			const auto bridge = _editor.getRamBridge();
 			_editor.m_sequencerView->tick(bridge, _now);
+			_editor.m_mixerView->tick(bridge, _now);
 			_editor.m_mixerView->showButton(!_editor.isMixerViewOpen() && !_editor.isSequencerViewOpen()
 				&& bridge && bridge->isAvailable());
 		}
@@ -37,7 +38,19 @@ namespace mdJucePlugin
 		static Rml::Element& element(const MixerView& _view) { return *_view.m_view; }
 		static Rml::Element& button(const MixerView& _view) { return *_view.m_button.element(); }
 		static juceRmlUi::ElemCanvas& canvas(const MixerView& _view) { return *_view.m_canvas; }
-		static void paint(const MixerView& _view, juce::Graphics& _g) { _view.paint(_g); }
+		static void paint(const MixerView& _view, juce::Graphics& _g)
+		{
+			_view.paint(_g);
+			for(int t = 0; t < _view.model().tracks(); ++t)
+				_view.paintMeter(_g, _view.meterRect(t), &_view.m_trackMeters[static_cast<size_t>(t)]);
+			for(int o = 0; o < static_cast<int>(_view.m_mainMeters.size()); ++o)
+				_view.paintMeter(_g, _view.mainMeterRect(o), &_view.m_mainMeters[static_cast<size_t>(o)]);
+		}
+		static int peakLight(const MixerView& _view, const int _t)
+		{
+			return _view.m_trackMeters[static_cast<size_t>(_t)].peakLight;
+		}
+		static int mainPeakLight(const MixerView& _view) { return _view.m_mainMeters[0].peakLight; }
 		static Rect play(const MixerView& _view) { return _view.playButton(); }
 		static Rect tempo(const MixerView& _view) { return _view.tempoBox(); }
 		static Rect panel(const MixerView& _view) { return _view.panelButton(); }
@@ -217,6 +230,62 @@ namespace
 		settle();
 		require(machine.readMutes() == 0, "unmute");
 		std::cout << "  mute and solo, shared with the pattern board\n";
+
+		// The meters: a note lights its own track's and the main one, by as much as is heard, and none with the fader
+		// down. The machine's channels: the MD plays its tracks from note 36 on the base channel, the MM one per track.
+		const auto bridge = machine.withDevice([](md::Device& _device) { return _device.getRamBridge(); });
+		const auto play = [&](const int _track)
+		{
+			machine.seconds(4.0);
+			(void)bridge->meters().take();
+			machine.note(mm ? _track + 1 : 1, mm ? 60 : 36 + _track);
+			machine.process(24);
+			auto levels = bridge->meters().take();
+			machine.note(mm ? _track + 1 : 1, mm ? 60 : 36 + _track, false);
+			return levels;
+		};
+		const auto highest = [](const md::Meters::Levels& _levels) { return std::max(_levels.main[0], _levels.main[1]); };
+		for(int t = 0; t < model.tracks(); ++t)
+		{
+			const auto levels = play(t);
+			const auto own = levels.tracks[static_cast<size_t>(t)];
+			std::cout << "  track " << t + 1 << " meter " << own << " main " << highest(levels) << '\n';
+			require(own > 0.002f && own < highest(levels) * 1.6f && own > highest(levels) * 0.6f,
+				"the meter does not follow the sound of track " + std::to_string(t + 1));
+			for(int other = 0; other < model.tracks(); ++other)
+				require(other == t || levels.tracks[static_cast<size_t>(other)] < own * 0.02f,
+					"track " + std::to_string(t + 1) + " lights another's meter");
+		}
+		machine.seconds(3.0);
+		machine.note(mm ? track + 1 : 1, mm ? 60 : 36 + track);
+		settle(20);
+		require(Access::peakLight(view, track) > 5 && Access::mainPeakLight(view) > 0, "no lights: " + std::to_string(Access::peakLight(view, track))
+			+ " " + std::to_string(Access::mainPeakLight(view)));
+		const auto snapshot = [&]
+		{
+			const auto* dir = std::getenv("GEARMULATOR_MIXER_SNAPSHOT_DIR");
+			if(!dir || !*dir)
+				return;
+			for(int t = 0; t < model.tracks(); t += 2)
+				machine.note(mm ? t + 1 : 1, mm ? 48 + t * 3 : 36 + t);
+			settle(12);
+			const auto canvas = Access::canvas(view).GetBox().GetSize(Rml::BoxArea::Content);
+			juce::Image image(juce::Image::ARGB, static_cast<int>(canvas.x * 2), static_cast<int>(canvas.y * 2), true);
+			{
+				juce::Graphics g(image);
+				g.addTransform(juce::AffineTransform::scale(2.0f));
+				Access::paint(view, g);
+			}
+			const auto file = juce::File(dir).getChildFile(mm ? "meters_mm.png" : "meters_md.png");
+			file.deleteFile();
+			juce::FileOutputStream out(file);
+			require(out.openedOk() && juce::PNGImageFormat().writeImageToStream(image, out), "snapshot not written");
+		};
+		snapshot();
+		machine.note(mm ? track + 1 : 1, mm ? 60 : 36 + track, false);
+		drag(fader, 0, 400);
+		require(play(track).tracks[static_cast<size_t>(track)] == 0.0f, "a meter with the fader down");
+		std::cout << "  meters follow each track\n";
 
 		// Tempo, play and stop.
 		drag(Access::tempo(view), 0, 30);

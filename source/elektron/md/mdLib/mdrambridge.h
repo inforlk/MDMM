@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "mdmeters.h"
 #include "mdtypes.h"
 
 namespace md
@@ -295,6 +296,9 @@ namespace md
 		// pending) queued edits are kept and nothing is published.
 		void service(RamBridgeMemory& _mem, uint64_t _firmware, bool _ready);
 
+		// The tracks' levels, measured by the hardware the device runs.
+		Meters& meters() { return m_meters; }
+
 		// Any thread.
 		// False until the first block, and whenever the running image is not the one this map was made on.
 		bool isAvailable() const { return m_available.load(std::memory_order_relaxed); }
@@ -328,6 +332,7 @@ namespace md
 		void readFields(RamBridgeMemory& _mem, int _pattern, RamPatternView& _out) const;
 
 		const RamBridgeLayout& m_layout;
+		Meters m_meters;
 		std::array<RamEdit, g_queueSize> m_queue{};
 		std::atomic<uint32_t> m_head{0};
 		std::atomic<uint32_t> m_tail{0};

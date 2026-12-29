@@ -21,6 +21,7 @@ set(SOURCES
 	mdhardware.cpp mdhardware.h
 	mdhostclock.h
 	mdmc.cpp mdmc.h
+	mdmeters.h
 	mdmemorymap.h
 	mdmidiprotocol.h
 	mdsysexautomation.cpp mdsysexautomation.h

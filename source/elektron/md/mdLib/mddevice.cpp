@@ -830,6 +830,7 @@ namespace md
 					(void)m_hardware->trySendPanelEvent(_command, _argument);
 				});
 		}
+		m_hardware->setMeters(&m_ramBridge->meters());
 		m_hardware->processAudio(_inputs, _outputs,
 			static_cast<uint32_t>(_samples), getExtraLatencySamples());
 		m_sysexDumpExport.advance(_samples);

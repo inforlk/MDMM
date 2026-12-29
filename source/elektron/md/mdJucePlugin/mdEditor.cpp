@@ -3255,6 +3255,7 @@ namespace mdJucePlugin
 					m_mixerView->setOpen(true);
 			}
 			m_sequencerView->tick(bridge, nowMilliseconds);
+			m_mixerView->tick(bridge, nowMilliseconds);
 			m_mixerView->showButton(!isMixerViewOpen() && !m_sequencerView->isOpen() && bridge && bridge->isAvailable());
 		}
 		if(m_lcdInteractionInputChanged)

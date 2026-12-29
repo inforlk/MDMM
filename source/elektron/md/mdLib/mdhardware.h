@@ -15,6 +15,7 @@
 #include "mdfrontpanel.h"
 #include "mdhostaudioqueue.h"
 #include "mdmc.h"
+#include "mdmeters.h"
 #include "mdpanel.h"
 #include "mdrealtimemidiqueue.h"
 #include "mdrom.h"
@@ -86,6 +87,8 @@ namespace md
 				&& m_uc.isMidiReceiveReady();
 		}
 		uint64_t firmwareFingerprint() const { return m_firmwareFingerprint; }
+		// Where to put the tracks' levels, if anybody wants them. Same thread as processAudio.
+		void setMeters(Meters* _meters) { m_meters = _meters; }
 		bool supportsRamRecordingMode() const
 		{
 			return m_model == MachineModel::Machinedrum
@@ -550,6 +553,9 @@ namespace md
 		uint64_t mmProducerCycleAtMixerNow();
 		bool     m_schedDspOriginLatched[2] = { false, false };	// [0]=mixer/DSP1, [1]=producer/DSP2
 		double   m_schedDspOriginFrame [2]  = { 0.0, 0.0 };		// machine-frame at runnable transition
+		void readMeters();
+		Meters* m_meters = nullptr;
+		uint64_t m_metersBlock = 0;		// the block the levels were read in last
 		uint64_t m_schedDspOriginCycles[2]  = { 0, 0 };			// getCycles() at that transition
 		uint64_t m_schedDspOriginUcCycles[2] = { 0, 0 };		// exact host clock at that transition
 		std::atomic<bool> m_schedulerHostPumpDirty{true};

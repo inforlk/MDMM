@@ -30,6 +30,18 @@ namespace mdJucePlugin
 		constexpr uint32_t g_capTop = 0xa9b0ba;
 		constexpr float g_tempoDrag = 3.0f;	// dp per bpm
 
+		constexpr float g_lightPitch = 6.0f;
+		constexpr float g_meterRange = 48.0f;		// dB below full scale
+		constexpr float g_meterFall = 40.0f;		// dB per second
+		constexpr float g_loud = 0.75f;				// from -12 dB
+		constexpr float g_tooLoud = 0.94f;			// from -3 dB
+		constexpr double g_peakMilliseconds = 1000.0;
+		constexpr double g_meterMilliseconds = 30.0;	// between two looks
+		constexpr uint32_t g_lightOff = 0x30343a;
+		constexpr uint32_t g_lightOn = 0x5fc46b;
+		constexpr uint32_t g_lightLoud = 0xe3b341;
+		constexpr uint32_t g_lightTooLoud = 0xe0574f;
+
 		juce::Rectangle<float> rect(const SequencerModel::Rect& _r)
 		{
 			return {_r.x, _r.y, _r.w, _r.h};
@@ -82,6 +94,19 @@ namespace mdJucePlugin
 		// RmlUi sends Drag events only to an element marked draggable.
 		m_canvas->SetProperty(Rml::PropertyId::Drag, Rml::Style::Drag::Drag);
 		m_canvas->setRepaintGraphicsCallback([this](const juce::Image&, juce::Graphics& _g) { paint(_g); });
+		const auto first = meterRect(0);
+		m_trackLights = addCanvas({0.0f, first.y, model().width(), first.h}, [this](juce::Graphics& _g)
+		{
+			for(int t = 0; t < model().tracks(); ++t)
+				paintMeter(_g, meterRect(t), &m_trackMeters[static_cast<size_t>(t)]);
+		});
+		auto main = mainMeterRect(0);
+		main.h = mainMeterRect(1).y + mainMeterRect(1).h - main.y;
+		m_mainLights = addCanvas(main, [this](juce::Graphics& _g)
+		{
+			for(int o = 0; o < static_cast<int>(m_mainMeters.size()); ++o)
+				paintMeter(_g, mainMeterRect(o), &m_mainMeters[static_cast<size_t>(o)]);
+		});
 		juceRmlUi::EventListener::Add(m_canvas, Rml::EventId::Mousedown, [this](Rml::Event& _e) { onMouseDown(_e); });
 		juceRmlUi::EventListener::Add(m_canvas, Rml::EventId::Drag, [this](Rml::Event& _e) { onDrag(_e); });
 		juceRmlUi::EventListener::Add(m_canvas, Rml::EventId::Dragend, [this](Rml::Event&) { onMouseUp(); });
@@ -110,12 +135,88 @@ namespace mdJucePlugin
 		onMouseUp();
 		m_hover = {};
 		m_open = _open;
+		m_trackMeters = {};
+		m_mainMeters = {};
+		m_trackLights->repaint();
+		m_mainLights->repaint();
 		if(_open)
 			m_view->RemoveProperty(Rml::PropertyId::Display);
 		else
 			m_view->SetProperty(Rml::PropertyId::Display, Rml::Style::Display::None);
 		m_board.follow(_open ? SequencerView::Followed([this] { repaint(); }) : SequencerView::Followed());
 		repaint();
+	}
+
+	juceRmlUi::ElemCanvas* MixerView::addCanvas(const Rect& _area, std::function<void(juce::Graphics&)> _paint)
+	{
+		auto* canvas = juceRmlUi::ElemCanvas::create(m_view);
+		canvas->setClearEveryFrame(true);
+		canvas->setPixelAligned(true);
+		canvas->SetProperty(Rml::PropertyId::PointerEvents, Rml::Style::PointerEvents::None);
+		canvas->SetProperty(Rml::PropertyId::Position, Rml::Style::Position::Absolute);
+		canvas->SetProperty(Rml::PropertyId::Left, Rml::Property(_area.x, Rml::Unit::DP));
+		canvas->SetProperty(Rml::PropertyId::Top, Rml::Property(_area.y, Rml::Unit::DP));
+		canvas->SetProperty(Rml::PropertyId::Width, Rml::Property(_area.w, Rml::Unit::DP));
+		canvas->SetProperty(Rml::PropertyId::Height, Rml::Property(_area.h, Rml::Unit::DP));
+		canvas->setRepaintGraphicsCallback([canvas, _area, paint = std::move(_paint)](const juce::Image&,
+			juce::Graphics& _g)
+		{
+			const auto size = canvas->GetBox().GetSize(Rml::BoxArea::Content);
+			if(size.x <= 0)
+				return;
+			juce::Graphics::ScopedSaveState state(_g);
+			_g.addTransform(juce::AffineTransform::translation(-_area.x, -_area.y).scaled(size.x / _area.w));
+			paint(_g);
+		});
+		return canvas;
+	}
+
+	void MixerView::tick(const std::shared_ptr<md::RamBridge>& _bridge, const double _nowMilliseconds)
+	{
+		if(!m_open || !_bridge || (_nowMilliseconds >= m_metersAt && _nowMilliseconds < m_metersAt + g_meterMilliseconds))
+			return;
+		const auto elapsed = std::clamp(_nowMilliseconds - m_metersAt, 0.0, 200.0);
+		m_metersAt = _nowMilliseconds;
+		const auto levels = _bridge->meters().take();
+		bool changed = false;
+		for(int t = 0; t < model().tracks(); ++t)
+		{
+			const auto i = static_cast<size_t>(t);
+			changed |= advance(m_trackMeters[i], levels.tracks[i], lights(meterRect(t)), _nowMilliseconds, elapsed);
+		}
+		if(changed)
+			m_trackLights->repaint();
+		changed = false;
+		for(size_t i = 0; i < m_mainMeters.size(); ++i)
+			changed |= advance(m_mainMeters[i], levels.main[i], lights(mainMeterRect(static_cast<int>(i))),
+				_nowMilliseconds, elapsed);
+		if(changed)
+			m_mainLights->repaint();
+	}
+
+	int MixerView::lights(const Rect& _area)
+	{
+		return static_cast<int>(std::max(_area.w, _area.h) / g_lightPitch);
+	}
+
+	// Up at once, down slowly. Whether a light changed.
+	bool MixerView::advance(Meter& _meter, const float _level, const int _lights, const double _now, const double _elapsed)
+	{
+		const auto now = _level > 0.0f
+			? std::clamp(1.0f + 20.0f * std::log10(_level) / g_meterRange, 0.0f, 1.0f) : 0.0f;
+		const auto fallen = _meter.level - g_meterFall / g_meterRange * static_cast<float>(_elapsed / 1000.0);
+		_meter.level = std::max({now, fallen, 0.0f});
+		if(_meter.level >= _meter.peak || _now >= _meter.peakUntil)
+		{
+			_meter.peak = _meter.level;
+			_meter.peakUntil = _now + g_peakMilliseconds;
+		}
+		const auto lit = static_cast<int>(std::lround(_meter.level * static_cast<float>(_lights)));
+		const auto peakLight = static_cast<int>(std::lround(_meter.peak * static_cast<float>(_lights))) - 1;
+		const bool changed = lit != _meter.lit || peakLight != _meter.peakLight;
+		_meter.lit = lit;
+		_meter.peakLight = peakLight;
+		return changed;
 	}
 
 	int MixerView::param(const Hit& _hit) const
@@ -150,8 +251,22 @@ namespace mdJucePlugin
 	MixerView::Rect MixerView::faderRect(const int _track) const
 	{
 		const auto top = g_slidersTop + g_sliderPitch * static_cast<float>(m_sliders.size()) + 16.0f;
-		return {columnWidth() * (static_cast<float>(_track) + 0.5f) - g_slotWidth / 2, top, g_slotWidth,
+		// To the left of the middle, as the meter is at its right.
+		const auto x = columnWidth() * (static_cast<float>(_track) + 0.5f) - (isMonomachine(m_board) ? 10.0f : 7.0f);
+		return {x - g_slotWidth / 2, top, g_slotWidth,
 			model().height() - 72.0f - top};
+	}
+
+	MixerView::Rect MixerView::meterRect(const int _track) const
+	{
+		const auto fader = faderRect(_track);
+		const auto mm = isMonomachine(m_board);
+		return {fader.x + fader.w / 2 + (mm ? 24.0f : 19.0f), fader.y, mm ? 12.0f : 8.0f, fader.h};
+	}
+
+	MixerView::Rect MixerView::mainMeterRect(const int _output) const
+	{
+		return {model().width() - 283.0f, 14.0f + 10.0f * static_cast<float>(_output), 192.0f, 6.0f};
 	}
 
 	MixerView::Rect MixerView::muteRect(const int _track) const
@@ -263,6 +378,10 @@ namespace mdJucePlugin
 			text(_g, "Kit", {272, 0, 24, g_topBar}, 12.5f, rgb(g_label));
 			text(_g, m.kitName(), {296, 0, 180, g_topBar}, 12.5f, rgb(g_text));
 		}
+		text(_g, "MAIN", {mainMeterRect(0).x - 50.0f, 0, 42, g_topBar}, 10.5f, rgb(g_label),
+			juce::Justification::centredRight);
+		for(int o = 0; o < static_cast<int>(m_mainMeters.size()); ++o)
+			paintMeter(_g, mainMeterRect(o), nullptr);
 		text(_g, "Mixer", {w / 2 - 60, 0, 120, g_topBar}, 13.0f, rgb(g_bright), juce::Justification::centred);
 
 		const auto panel = rect(panelButton());
@@ -313,6 +432,27 @@ namespace mdJucePlugin
 		};
 		button(muteRect(_track), Kind::Mute, "M", m.muted(_track), g_muteOn);
 		button(soloRect(_track), Kind::Solo, "S", m.soloed(_track), g_soloOn);
+	}
+
+	// The lights that are on, or without a meter all of them, off.
+	void MixerView::paintMeter(juce::Graphics& _g, const Rect& _area, const Meter* _meter) const
+	{
+		const auto count = lights(_area);
+		const bool upright = _area.h > _area.w;
+		const auto pitch = (upright ? _area.h : _area.w) / static_cast<float>(count);
+		for(int i = 0; i < count; ++i)
+		{
+			if(_meter && i >= _meter->lit && i != _meter->peakLight)
+				continue;
+			const auto place = (static_cast<float>(i) + 0.5f) / static_cast<float>(count);
+			const auto from = pitch * static_cast<float>(i) + 1.0f;
+			_g.setColour(rgb(!_meter ? g_lightOff : place > g_tooLoud ? g_lightTooLoud : place > g_loud ? g_lightLoud
+				: g_lightOn));
+			if(upright)
+				_g.fillRect(_area.x, _area.y + _area.h - from - (pitch - 2.0f), _area.w, pitch - 2.0f);
+			else
+				_g.fillRect(_area.x + from, _area.y, pitch - 2.0f, _area.h);
+		}
 	}
 
 	void MixerView::paintSlider(juce::Graphics& _g, const int _track, const int _slider, const float _alpha) const
@@ -371,10 +511,8 @@ namespace mdJucePlugin
 		};
 		_g.setColour(rgb(g_off));
 		for(const auto mark : {0.0f, 32.0f, 64.0f, 96.0f, g_maxValue})
-		{
 			_g.fillRect(x - 22.0f, yOf(mark) - 0.5f, 8.0f, 1.0f);
-			_g.fillRect(x + 14.0f, yOf(mark) - 0.5f, 8.0f, 1.0f);
-		}
+		paintMeter(_g, meterRect(_track), nullptr);
 		_g.setColour(rgb(g_timeline));
 		_g.fillRoundedRectangle(slot, g_slotWidth / 2);
 		if(v < 0)
@@ -394,7 +532,7 @@ namespace mdJucePlugin
 		_g.drawRoundedRectangle(cap, 3.5f, 1.0f);
 		_g.setColour(rgb(g_onText));
 		_g.fillRect(cap.getX(), y - 1.0f, g_capWidth, 2.0f);
-		text(_g, std::to_string(v), {x - 24.0f, slot.getBottom() + 6.0f, 48.0f, 18.0f}, 12.0f,
+		text(_g, std::to_string(v), {columnWidth() * (static_cast<float>(_track) + 0.5f) - 24.0f, slot.getBottom() + 6.0f, 48.0f, 18.0f}, 12.0f,
 			rgb(hot ? g_bright : g_text, _alpha), juce::Justification::centred);
 	}
 

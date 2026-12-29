@@ -1434,6 +1434,18 @@ namespace md
 	{
 		processAudio(_frames, _latency);
 
+		if(m_meters && m_meters->wanted())
+		{
+			for(uint32_t ch = 0; ch < Meters::Outputs; ++ch)
+			{
+				int32_t highest = 0;
+				for(uint32_t i = 0; i < _frames; ++i)
+					highest = std::max(highest, std::abs(static_cast<int32_t>(m_audioOutputs[ch][i] << 8) >> 8));
+				m_meters->main(ch, static_cast<float>(highest) / 8388608.0f);
+			}
+			m_meters->advance(_frames);
+		}
+
 		for(uint32_t ch = 0; ch < m_audioOutputs.size(); ++ch)
 		{
 			if(!_outputs[ch])
@@ -1828,11 +1840,77 @@ namespace md
 #endif
 			if(who == 1 && !m_bootPace.sliceDsp)
 				schedDrainCodecOutput();			// keep the mixer ESSI1 output ring shallow
+			if(who == 1 && m_meters && m_meters->wanted())
+				readMeters();
 		}
 
 
 
 		return true;
+	}
+
+	// Both firmwares render in blocks and leave each track's samples of a block in a buffer of its own.
+	void Hardware::readMeters()
+	{
+		using dsp56k::MemArea_X;
+		using dsp56k::MemArea_Y;
+		constexpr float fullScale = 8388608.0f;
+		const auto& mixer = m_dspMixer.dsp().memory();
+		const auto signedWord = [](const dsp56k::TWord _word)
+		{
+			return static_cast<int32_t>(_word << 8) >> 8;
+		};
+		const auto peak = [&](const dsp56k::Memory& _memory, const dsp56k::EMemArea _area, const dsp56k::TWord _first,
+			const uint32_t _count)
+		{
+			int32_t highest = 0;
+			for(uint32_t i = 0; i < _count; ++i)
+				highest = std::max(highest, std::abs(signedWord(_memory.get(_area, _first + i))));
+			return static_cast<float>(highest) / fullScale;
+		};
+
+		if(m_firmwareFingerprint == g_mdOs163Fingerprint)
+		{
+			// Blocks of 32 frames. The buffers hold the tracks after their effects and before their level. Of the
+			// five words per track they are mixed with, the second is level and volume together, negative. The
+			// scale is measured: with the pan in the middle a track then reads as it is heard at the main outputs.
+			constexpr uint32_t blockFrames = 32;
+			constexpr float scale = 11.1f;
+			const auto block = (m_dspMixer.dsp().getCycles() - m_schedDspOriginCycles[0])
+				/ (static_cast<uint64_t>(g_dsp1CyclesPerEsaiFrame) * blockFrames);
+			if(block == m_metersBlock)
+				return;
+			m_metersBlock = block;
+			for(uint32_t t = 0; t < 16; ++t)
+			{
+				const auto gain = scale * static_cast<float>(std::abs(signedWord(mixer.get(MemArea_Y, 0x101 + 5 * t))))
+					/ fullScale;
+				if(gain > 0.0f)
+					m_meters->track(t, gain * peak(mixer, MemArea_X, 0x200 + blockFrames * t, blockFrames));
+			}
+		}
+		else if(m_firmwareFingerprint == g_mmOs132bFingerprint)
+		{
+			// Blocks of 16 frames, the buffers after level and volume. DSP1 renders tracks 4 to 6 into one of three
+			// sets, which also take turns to receive tracks 1 to 3 from DSP2. The pointer to the set it renders into
+			// moves on once the three are done. DSP2 has two sets of its own.
+			constexpr uint32_t blockFrames = 16;
+			const auto set = mixer.get(MemArea_X, 0x2cb);
+			const auto done = static_cast<dsp56k::TWord>(m_metersBlock);
+			if(set == done)
+				return;
+			m_metersBlock = set;
+			const auto isSet = [](const dsp56k::TWord _set) { return _set == 0x2cc || _set == 0x2fc || _set == 0x32c; };
+			if(!isSet(set) || !isSet(done))
+				return;
+			const auto& producer = m_dspProducer.dsp().memory();
+			for(uint32_t t = 0; t < 3; ++t)
+			{
+				m_meters->track(t, std::max(peak(producer, MemArea_X, 0x24d + blockFrames * t, blockFrames),
+					peak(producer, MemArea_X, 0x27d + blockFrames * t, blockFrames)));
+				m_meters->track(t + 3, peak(mixer, MemArea_X, done + blockFrames * t, blockFrames));
+			}
+		}
 	}
 
 	bool Hardware::runUC(const uint64_t _sliceStop)

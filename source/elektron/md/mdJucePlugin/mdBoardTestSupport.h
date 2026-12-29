@@ -60,9 +60,16 @@ namespace mdJucePlugin::boardTest
 			for(int i = 0; i < _blocks; ++i)
 			{
 				m_audio.clear();
-				m_midi.clear();
 				static_cast<juce::AudioProcessor&>(m_processor).processBlock(m_audio, m_midi);
+				m_midi.clear();
 			}
+		}
+
+		// With the next block.
+		void note(const int _channel, const int _note, const bool _on = true)
+		{
+			m_midi.addEvent(_on ? juce::MidiMessage::noteOn(_channel, _note, juce::uint8(120))
+				: juce::MidiMessage::noteOff(_channel, _note), 0);
 		}
 
 		void seconds(const double _seconds) { process(static_cast<int>(_seconds * 48000.0 / g_blockSize)); }
