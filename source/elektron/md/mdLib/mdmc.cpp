@@ -583,21 +583,18 @@ namespace md
 	uint32_t Microcontroller::execRun(const uint64_t _limit, uint64_t& _hostClock,
 		uint64_t& _elapsed, uint64_t& _instructions)
 	{
-		// The core adds to the members themselves: host callbacks read them in the middle of an instruction.
-		m68k_run run{};
-		run.cycles = &m_cycles;
-		run.clock = &_hostClock;
-		run.owed = &m_simOwedCycles;
-		static_assert(sizeof(bool) == 1);
-		run.stop = reinterpret_cast<const unsigned char*>(&m_runBreak);
-		run.limit = _limit;
+		m_runSettledCycles = 0;
+		m_runHostClock = &_hostClock;
+		m_run.limit = _limit;
 		// The idle loop's self-branch ends a run: the idle skip accounts it far more cheaply.
-		run.stop_opcode = 0x60fe;
-		const auto last = m68k_execute_run(getCpuState(), &run);
-		if(run.ended_on_opcode)
-			m_runBreak = m_runEndsHere = true;
-		_elapsed = run.elapsed;
-		_instructions = run.instructions;
+		md_cpu_execute_run(getCpuState(), &m_run);
+		const auto last = m_run.last_cycles;
+		settleRunClocks(m_run.elapsed - last);
+		m_cycles += last;
+		if(m_run.ended_on_idle)
+			m_runEndsHere = true;
+		_elapsed = m_run.elapsed;
+		_instructions = m_run.instructions;
 		return last;
 	}
 
@@ -609,10 +606,14 @@ namespace md
 
 	uint32_t Microcontroller::readIrqUserVector(const uint8_t _level)
 	{
-		const auto vector = Mc68k::readIrqUserVector(_level);
 		// An acknowledged interrupt is followed by the per-instruction interrupt bookkeeping.
 		if(m_runActive)
-			m_runBreak = m_runEndsHere = true;
+		{
+			settleRunClocks(m_run.elapsed);
+			m_run.limit = 0;
+			m_runEndsHere = true;
+		}
+		const auto vector = Mc68k::readIrqUserVector(_level);
 		if(m_externalIrq4Pending && _level == m_externalIrq4PendingLevel
 			&& vector == m_externalIrq4PendingVector)
 		{
@@ -756,6 +757,18 @@ namespace md
 		return mc68k::memoryOps::readU16(r.data, r.offset);
 	}
 
+	uint32_t Microcontroller::read32(const uint32_t _addr)
+	{
+		uint32_t fastOffset, fastSize;
+		if(const auto* data = fastRamData(_addr, fastOffset, fastSize); data != nullptr
+			&& fastOffset + 3 < fastSize)
+		{
+			return mc68k::memoryOps::readU32(data, fastOffset);
+		}
+		const auto high = static_cast<uint32_t>(read16(_addr)) << 16;
+		return high | read16(_addr + 2);
+	}
+
 	void Microcontroller::write8(const uint32_t _addr, const uint8_t _val)
 	{
 		// Fast lane: see read8. Writing plain RAM never invalidates the fetch
@@ -863,6 +876,20 @@ namespace md
 		if(r.peripheral)										{ logPeripheral(_addr, _val, 2, true); return; }
 		if(!r.writable || !r.data || (r.offset + 1) >= r.size)	return;
 		mc68k::memoryOps::writeU16(r.data, r.offset, _val);
+	}
+
+	void Microcontroller::write32(const uint32_t _addr, const uint32_t _val)
+	{
+		uint32_t fastOffset, fastSize;
+		if(auto* data = fastRamData(_addr, fastOffset, fastSize); data != nullptr
+			&& fastOffset + 3 < fastSize)
+		{
+			mc68k::memoryOps::writeU16(data, fastOffset, static_cast<uint16_t>(_val >> 16));
+			mc68k::memoryOps::writeU16(data, fastOffset + 2, static_cast<uint16_t>(_val));
+			return;
+		}
+		write16(_addr, static_cast<uint16_t>(_val >> 16));
+		write16(_addr + 2, static_cast<uint16_t>(_val));
 	}
 
 	uint16_t Microcontroller::readImm16(const uint32_t _addr)

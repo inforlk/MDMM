@@ -16,6 +16,7 @@
 #include "mc68k/hdi08.h"
 #include "hardwareLib/am29f.h"
 
+#include "mdcpurun.h"
 #include "mdflash.h"
 #include "mdsim.h"
 #include "mdturbomidi.h"
@@ -68,8 +69,10 @@ namespace md
 
 		uint8_t  read8 (uint32_t _addr) override;
 		uint16_t read16(uint32_t _addr) override;
+		uint32_t read32(uint32_t _addr);
 		void     write8 (uint32_t _addr, uint8_t  _val) override;
 		void     write16(uint32_t _addr, uint16_t _val) override;
+		void     write32(uint32_t _addr, uint32_t _val);
 
 		uint32_t getResetPC() override;
 		uint32_t getResetSP() override;
@@ -309,20 +312,17 @@ namespace md
 		void beginRun()
 		{
 			m_runActive = true;
-			m_runBreak = false;
 			m_runLeftRam = false;
 			m_runEndsHere = false;
 			m_simOwedCycles = 0;
 		}
 		// The run ended only because its last instruction accessed something outside plain RAM.
 		bool runOnlyLeftRam() const { return m_runLeftRam && !m_runEndsHere; }
-		// Runs instructions through the CPU core's own loop until _limit cycles, an access outside
-		// plain RAM, an interrupt acknowledge or the idle self-branch. Returns the last instruction's
-		// cycles, which the caller settles with endRun; _hostClock has received all the others.
+		// Runs instructions back to back until _limit cycles, an access outside plain RAM, an interrupt
+		// acknowledge or the idle self-branch. Returns the last instruction's cycles, which the caller
+		// settles with endRun; _hostClock has received all the others.
 		uint32_t execRun(uint64_t _limit, uint64_t& _hostClock, uint64_t& _elapsed, uint64_t& _instructions);
 		void withdrawImmPage();
-		void oweSim(const uint32_t _cycles) { m_simOwedCycles += _cycles; }
-		bool runBroken() const { return m_runBreak; }
 		void endRun(const uint32_t _lastCycles)
 		{
 			m_runActive = false;
@@ -330,18 +330,31 @@ namespace md
 			m_simOwedCycles = 0;
 			advanceAfterCpu(cycles);
 		}
+		// Instructions of a run only touch plain RAM, so nobody sees the clocks while they execute. They are brought
+		// up to the start of the instruction that is executing when it leaves plain RAM or takes an interrupt.
+		void settleRunClocks(const uint64_t _elapsed)
+		{
+			const auto cycles = _elapsed - m_runSettledCycles;
+			m_runSettledCycles = _elapsed;
+			m_cycles += cycles;
+			*m_runHostClock += cycles;
+			m_simOwedCycles += static_cast<uint32_t>(cycles);
+		}
 		void runLeavesRam()
 		{
+			settleRunClocks(m_run.elapsed);
 			if(m_simOwedCycles)
 			{
 				m_sim.exec(m_simOwedCycles);
 				m_simOwedCycles = 0;
 			}
-			m_runBreak = true;
+			m_run.limit = 0;
 			m_runLeftRam = true;
 		}
 		bool m_runActive = false;
-		bool m_runBreak = false;
+		md_cpu_run m_run{};
+		uint64_t m_runSettledCycles = 0;
+		uint64_t* m_runHostClock = nullptr;
 		bool m_runLeftRam = false;
 		bool m_runEndsHere = false;
 		uint32_t m_simOwedCycles = 0;

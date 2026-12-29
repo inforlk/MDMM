@@ -12,6 +12,7 @@ set(SOURCES
 	mdautomationsync.cpp mdautomationsync.h
 	mdblocklink.cpp mdblocklink.h
 	mmblocklink.cpp mmblocklink.h
+	mdcpurun.c mdcpurun.h
 	mddevice.cpp mddevice.h
 	mddsp.cpp mddsp.h
 	mdflash.cpp mdflash.h

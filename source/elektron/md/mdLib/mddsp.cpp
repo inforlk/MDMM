@@ -42,6 +42,14 @@ namespace md
 		if(!_hw.isValid())
 			return;
 
+		// Both DSPs, the ColdFire and the codec side run on one thread, or under the device lock
+		m_periphX.getHI08().setSingleThreaded(true);
+		for(auto* essi : {&m_periphX.getEssi0(), &m_periphX.getEssi1()})
+		{
+			essi->getAudioInputs().setSingleThreaded(true);
+			essi->getAudioOutputs().setSingleThreaded(true);
+		}
+
 		// Clock the serial ports from DSP cycles. At 101.6064 MHz, the 1152-cycle
 		// codec slot and two slots per frame produce exactly 44.1 kHz; the firmware's
 		// ESSI0 divider derives the 96-cycle inter-DSP link slot.

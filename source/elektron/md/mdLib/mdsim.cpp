@@ -588,7 +588,8 @@ namespace md
 		timer.frac += _cycles;
 		if(timer.frac < timer.div)
 			return;
-		const uint32_t ticks = timer.frac / timer.div;
+		// One tick is the usual case, spare it the division
+		const uint32_t ticks = timer.frac - timer.div < timer.div ? 1 : timer.frac / timer.div;
 		timer.frac -= ticks * timer.div;
 
 		const uint32_t before = timer.counter;
