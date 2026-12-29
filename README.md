@@ -35,6 +35,16 @@ Each one has a **light** and a **dark** panel. Switch between them with a right-
 Version 1.0.4, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
 works on both machines, except where it says otherwise.
 
+**New in 1.0.4:**
+
+- A mixer with real level meters for every track and the main outputs, and its own button on the panel.
+- No CPU peak while the plug-in loads.
+- Play is no longer lost if you press it while the machine is starting.
+- The startup memory of the Machinedrum works when the firmware of both machines is in the same folder.
+- A smaller arrow in the submenus.
+
+**All the changes:**
+
 | Change | What it does |
 |---|---|
 | Dark panels | A black and grey panel for each machine, with menus and settings to match. |
@@ -67,19 +77,17 @@ them are also kept on their own branches, to offer them to the original project:
 
 ## How to use it
 
-Right-click an empty part of the panel to open the menu.
-
-![Menu with the kit library](doc/mdmm-metcha/kits-menu.png)
-
-**Dark or light panel.** Choose it in **Panel**.
-
 **Mixer.** The **Mixer** button is on the panel, between DC IN and POWER, and also in the menu. Drag the
 faders and the bars; Ctrl gives precise movement and a double click the default value. It changes the
 sounds of the current kit, so save the kit to keep them. The meters show each track after its level and
 volume; the tails of delay and reverb only show in **MAIN**. Mute and solo are the same ones as in the
 **Pattern** view.
 
-![Mixer of the Machinedrum](doc/mdmm-metcha/mixer.png)
+![Mixer of the Machinedrum, with its level meters](doc/mdmm-metcha/mixer.png)
+
+The other options are in the menu: right-click an empty part of the panel to open it.
+
+**Dark or light panel.** Choose it in **Panel**.
 
 **Startup memory.** In **New instances start with**, choose **Save this machine's memory as...**
 to save the memory of this instance under a name. New instances start with the memory you select
