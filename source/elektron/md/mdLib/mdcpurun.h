@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "mdcpujit.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,6 +23,7 @@ typedef struct md_cpu_run_
 	uint64_t instructions;
 	uint32_t last_cycles;	/* of the last instruction */
 	uint32_t ended_on_idle;	/* the last instruction was the idle loop's self-branch, BRA.B -2 */
+	md_cpu_jit* jit;		/* runs what it can in place of the interpreter, may be null */
 } md_cpu_run;
 
 void md_cpu_execute_run(struct m68ki_cpu_core_* m68ki_cpu, md_cpu_run* run);

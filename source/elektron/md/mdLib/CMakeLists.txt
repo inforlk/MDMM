@@ -13,6 +13,7 @@ set(SOURCES
 	mdblocklink.cpp mdblocklink.h
 	mdbootplay.h
 	mmblocklink.cpp mmblocklink.h
+	mdcpujit.cpp mdcpujit.h
 	mdcpurun.c mdcpurun.h
 	mddevice.cpp mddevice.h
 	mddsp.cpp mddsp.h

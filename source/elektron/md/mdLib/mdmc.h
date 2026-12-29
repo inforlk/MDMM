@@ -1,10 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -16,6 +18,7 @@
 #include "mc68k/hdi08.h"
 #include "hardwareLib/am29f.h"
 
+#include "mdcpujit.h"
 #include "mdcpurun.h"
 #include "mdflash.h"
 #include "mdsim.h"
@@ -205,6 +208,7 @@ namespace md
 	private:
 		friend class Hardware;
 		friend struct IdleSelfBranchTestAccess;
+		friend struct CpuJitTestAccess;
 		// Exchange complete flash backing stores between two stopped scheduler
 		// owners. Device uses this during a patch-only cold reboot so the final
 		// process-lock commit remains O(1) instead of copying 8 MiB twice.
@@ -291,6 +295,7 @@ namespace md
 
 		bool     m_panelDisplayReady = false;	// enabled once the panel startup handshake completes
 
+		void advanceSim(uint32_t _cycles);
 		void advanceAfterCpu(uint32_t _cycles);
 		uint32_t idleSelfBranchInstructions(uint32_t _maxCycles);
 		void advanceIdleSelfBranch(uint32_t _instructions);
@@ -314,7 +319,6 @@ namespace md
 			m_runActive = true;
 			m_runLeftRam = false;
 			m_runEndsHere = false;
-			m_simOwedCycles = 0;
 		}
 		// The run ended only because its last instruction accessed something outside plain RAM.
 		bool runOnlyLeftRam() const { return m_runLeftRam && !m_runEndsHere; }
@@ -326,9 +330,37 @@ namespace md
 		void endRun(const uint32_t _lastCycles)
 		{
 			m_runActive = false;
-			const auto cycles = m_simOwedCycles + _lastCycles;
-			m_simOwedCycles = 0;
-			advanceAfterCpu(cycles);
+			m_simOwedCycles += _lastCycles;
+			// Until its next event nothing sees the SIM but an access to its registers
+			if(m_simSettled || m_simOwedCycles >= m_simEvent)
+				settleSim(true);
+			else if(m_externalIrq4Pending || m_sim.externalIrq4Asserted())
+				serviceExternalIrq4();
+		}
+		// Cycles until the SIM's next event, zero if one is latched already. The SIM may be owed cycles from here on,
+		// until settleSim.
+		uint64_t simEvent()
+		{
+			if(m_simSettled)
+			{
+				m_simSettled = false;
+				m_simEvent = std::min<uint64_t>(eventCycles(m_sim.cyclesUntilNextTimerInterrupt()),
+					eventCycles(m_sim.cyclesUntilNextUartTransmit()));
+			}
+			return m_simEvent - m_simOwedCycles;
+		}
+		// The external interrupt line is looked at once per run and not when only the clock is brought up to date: it
+		// may have changed since
+		void settleSim(const bool _line = false)
+		{
+			m_simSettled = true;
+			if(const auto cycles = m_simOwedCycles)
+			{
+				m_simOwedCycles = 0;
+				advanceSim(cycles);
+			}
+			if(_line && (m_externalIrq4Pending || m_sim.externalIrq4Asserted()))
+				serviceExternalIrq4();
 		}
 		// Instructions of a run only touch plain RAM, so nobody sees the clocks while they execute. They are brought
 		// up to the start of the instruction that is executing when it leaves plain RAM or takes an interrupt.
@@ -343,21 +375,40 @@ namespace md
 		void runLeavesRam()
 		{
 			settleRunClocks(m_run.elapsed);
+			m_run.limit = 0;
+			m_runLeftRam = true;
+		}
+		// The SIM's registers are about to be accessed
+		void accessSim()
+		{
 			if(m_simOwedCycles)
 			{
 				m_sim.exec(m_simOwedCycles);
 				m_simOwedCycles = 0;
 			}
-			m_run.limit = 0;
-			m_runLeftRam = true;
+			m_simSettled = true;
+			m_sim.setBusCycle(getCycles());
+		}
+		static uint64_t eventCycles(const uint32_t _deadline)
+		{
+			return _deadline == Sim::g_noTimerInterruptDeadline ? std::numeric_limits<uint64_t>::max() : _deadline;
 		}
 		bool m_runActive = false;
 		md_cpu_run m_run{};
+		// Generated code for what the firmware runs most, null where that is not available
+		std::unique_ptr<CpuJit> m_cpuJit;
+		void onRamWritten(const uint8_t* _data, const uint32_t _size)
+		{
+			if(m_cpuJit)
+				m_cpuJit->onWrite(_data, _size);
+		}
 		uint64_t m_runSettledCycles = 0;
 		uint64_t* m_runHostClock = nullptr;
 		bool m_runLeftRam = false;
 		bool m_runEndsHere = false;
 		uint32_t m_simOwedCycles = 0;
+		uint64_t m_simEvent = 0;	// counted from when nothing was owed
+		bool m_simSettled = true;	// m_simEvent is not known
 		void decodePanelByte(uint8_t _byte);
 		void serviceExternalIrq4();
 		bool m_externalIrq4Pending = false;

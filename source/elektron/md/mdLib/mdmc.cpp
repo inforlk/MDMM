@@ -106,6 +106,20 @@ namespace md
 			m_monomachineFlash = std::make_unique<MonomachineFlash>(
 				m_flashData.data(), m_flashData.size());
 
+		// Set to 0, the interpreter executes every instruction
+		const auto* const jit = std::getenv("GEARMULATOR_MDMM_UC_JIT");
+		if(CpuJit::isSupported() && !(jit && jit[0] == '0'))
+		{
+			const auto size = static_cast<uint32_t>(m_mainRam.size());
+			m_cpuJit = std::make_unique<CpuJit>(std::vector<CpuJit::Window>{
+				{memorymap::g_mainRam.begin, m_mainRam.data(), size},
+				{memorymap::g_mainHighAlias.begin, m_mainRam.data(), size},
+				{memorymap::g_mainExecAlias.begin, m_mainRam.data(), size},
+				{memorymap::g_loaderRam.begin, m_loaderRam.data(), static_cast<uint32_t>(m_loaderRam.size())},
+				{memorymap::g_internalSram.begin, m_internalSram.data(), static_cast<uint32_t>(m_internalSram.size())}});
+			m_run.jit = m_cpuJit->state();
+		}
+
 		// Report the MKII board profile used by both supported targets.
 		m_sim.setMk2PortAInvertedLoopback(true);
 
@@ -661,7 +675,7 @@ namespace md
 		}
 	}
 
-	void Microcontroller::advanceAfterCpu(const uint32_t _cycles)
+	void Microcontroller::advanceSim(const uint32_t _cycles)
 	{
 		m_sim.exec(_cycles);
 
@@ -674,7 +688,11 @@ namespace md
 		{
 			injectInterrupt(vector, level);
 		}
+	}
 
+	void Microcontroller::advanceAfterCpu(const uint32_t _cycles)
+	{
+		advanceSim(_cycles);
 		if(m_externalIrq4Pending || m_sim.externalIrq4Asserted())
 			serviceExternalIrq4();
 	}
@@ -710,7 +728,7 @@ namespace md
 				if(const auto value = m_flashCommands.read8(offset))
 					return *value;
 		}
-		if(memorymap::g_sim.contains(_addr))		{ m_sim.setBusCycle(getCycles()); return m_sim.read8(memorymap::g_sim.offset(_addr)); }
+		if(memorymap::g_sim.contains(_addr))		{ accessSim(); return m_sim.read8(memorymap::g_sim.offset(_addr)); }
 		if(memorymap::g_dsp1Hdi08.contains(_addr))	return m_hdi08Dsp1.read8(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp1Hdi08.offset(_addr)));
 		if(memorymap::g_dsp2Hdi08.contains(_addr))	return m_hdi08Dsp2.read8(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp2Hdi08.offset(_addr)));
 		const bool patchRam = memorymap::isPatchRam(_addr);
@@ -744,7 +762,7 @@ namespace md
 				if(const auto value = m_flashCommands.read16(offset))
 					return *value;
 		}
-		if(memorymap::g_sim.contains(_addr))		{ m_sim.setBusCycle(getCycles()); return m_sim.read16(memorymap::g_sim.offset(_addr)); }
+		if(memorymap::g_sim.contains(_addr))		{ accessSim(); return m_sim.read16(memorymap::g_sim.offset(_addr)); }
 		if(memorymap::g_dsp1Hdi08.contains(_addr))	return m_hdi08Dsp1.read16(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp1Hdi08.offset(_addr)));
 		if(memorymap::g_dsp2Hdi08.contains(_addr))	return m_hdi08Dsp2.read16(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp2Hdi08.offset(_addr)));
 		const bool patchRam = memorymap::isPatchRam(_addr);
@@ -778,11 +796,12 @@ namespace md
 			&& fastOffset < fastSize)
 		{
 			data[fastOffset] = _val;
+			onRamWritten(data + fastOffset, 1);
 			return;
 		}
 		if(m_runActive)
 			runLeavesRam();
-		if(memorymap::g_sim.contains(_addr))		{ m_sim.setBusCycle(getCycles()); m_sim.write8(memorymap::g_sim.offset(_addr), _val); return; }
+		if(memorymap::g_sim.contains(_addr))		{ accessSim(); m_sim.write8(memorymap::g_sim.offset(_addr), _val); return; }
 		if(memorymap::g_dsp1Hdi08.contains(_addr))	{ m_hdi08Dsp1.write8(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp1Hdi08.offset(_addr)), _val); return; }
 		if(memorymap::g_dsp2Hdi08.contains(_addr))	{ m_hdi08Dsp2.write8(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp2Hdi08.offset(_addr)), _val); return; }
 		const bool patchRam = memorymap::isPatchRam(_addr);
@@ -803,6 +822,7 @@ namespace md
 			&& fastOffset + 1 < fastSize)
 		{
 			mc68k::memoryOps::writeU16(data, fastOffset, _val);
+			onRamWritten(data + fastOffset, 2);
 			return;
 		}
 		if(m_runActive)
@@ -852,7 +872,7 @@ namespace md
 				return;
 			}
 		}
-		if(memorymap::g_sim.contains(_addr))		{ m_sim.setBusCycle(getCycles()); m_sim.write16(memorymap::g_sim.offset(_addr), _val); return; }
+		if(memorymap::g_sim.contains(_addr))		{ accessSim(); m_sim.write16(memorymap::g_sim.offset(_addr), _val); return; }
 		if(memorymap::g_dsp1Hdi08.contains(_addr))	{ m_hdi08Dsp1.write16(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp1Hdi08.offset(_addr)), _val); return; }
 		if(memorymap::g_dsp2Hdi08.contains(_addr))	{ m_hdi08Dsp2.write16(static_cast<mc68k::PeriphAddress>(memorymap::g_dsp2Hdi08.offset(_addr)), _val); return; }
 		if(m_monomachineFlash && (memorymap::g_flashFull.contains(_addr)
@@ -886,6 +906,7 @@ namespace md
 		{
 			mc68k::memoryOps::writeU16(data, fastOffset, static_cast<uint16_t>(_val >> 16));
 			mc68k::memoryOps::writeU16(data, fastOffset + 2, static_cast<uint16_t>(_val));
+			onRamWritten(data + fastOffset, 4);
 			return;
 		}
 		write16(_addr, static_cast<uint16_t>(_val >> 16));

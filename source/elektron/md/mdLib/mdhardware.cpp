@@ -1925,7 +1925,7 @@ namespace md
 		//    only a host port access can set the flag, and such an access ends the run;
 		//  - the SIM is stepped once for the whole run. That is the same as stepping it per instruction as
 		//    long as no timer or UART event falls inside, so the instruction that reaches the next event is
-		//    the last one of the run. An instruction that touches anything but plain RAM first pays the
+		//    the last one of the run. Several runs may share a step if none of them accesses the SIM. An instruction that touches anything but plain RAM first pays the
 		//    cycles owed (so a register read sees the SIM at its own time) and is the last one too.
 		// An instruction starts under exactly the conditions under which the per-instruction loop would have
 		// started it, so the slice ends on the same instruction.
@@ -1953,13 +1953,7 @@ namespace md
 			const uint64_t budget = stop - m_schedUcCyclesDone;
 
 			// The next SIM event. Zero: one is latched already and the per-instruction path has to inject it.
-			uint64_t event = std::numeric_limits<uint64_t>::max();
-			for(const auto deadline : {m_uc.getSim().cyclesUntilNextTimerInterrupt(),
-				m_uc.getSim().cyclesUntilNextUartTransmit()})
-			{
-				if(deadline != Sim::g_noTimerInterruptDeadline)
-					event = std::min<uint64_t>(event, deadline);
-			}
+			const uint64_t event = m_uc.simEvent();
 			if(!event)
 				break;
 
@@ -1984,6 +1978,7 @@ namespace md
 				|| m_dspMixer.hasDeferredHostRx() || m_dspProducer.hasDeferredHostRx())
 				pumpDsp2HostRequest();
 		}
+		m_uc.settleSim();
 		if(!runs)
 			return false;
 		m_ucInstructionCount += instructions;
