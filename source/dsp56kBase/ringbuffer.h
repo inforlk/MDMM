@@ -35,6 +35,13 @@ namespace dsp56k
 		{
 		}
 
+		// see SpscSemaphoreWithCount::setSingleThreaded
+		void setSingleThreaded(const bool _singleThreaded)
+		{
+			m_readSem.setSingleThreaded(_singleThreaded);
+			m_writeSem.setSingleThreaded(_singleThreaded);
+		}
+
 		constexpr static size_t capacity()	{ return C; }
 		bool empty() const					{ return loadReadAcq() == loadWriteAcq(); }
 		bool full() const					{ return size() >= C; }

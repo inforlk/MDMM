@@ -397,6 +397,69 @@ namespace dsp56k
 		return m_dco + 1;
 	}
 
+	/*	What one call of execTransfer() per word does for words that do not end a line or a block, at most _count of them.
+		Two cases, those of a serial link: supplied words into consecutive memory, and memory into the transmit register of
+		an ESSI, which nobody looks at between two words of a burst. Of those only the last one matters, so the caller
+		has to leave at least one word to execTransfer(). Returns 0 for everything else.
+	*/
+	uint32_t DmaChannel::moveWordsOfLine(const uint32_t _count, const TWord* _source)
+	{
+		if(bitvalue(m_dcr, D3d) || !isRequestTrigger())
+			return 0;
+
+		const auto agmS = getSourceAddressGenMode();
+		const auto agmD = getDestinationAddressGenMode();
+		const auto dualS = agmS <= AddressGenMode::DualCounterDOR3;
+		const auto dualD = agmD <= AddressGenMode::DualCounterDOR3;
+
+		if(dualS && dualD)
+			return 0;
+
+		// both count down to the last word
+		auto& left = (dualS || dualD) ? m_dcol : m_dco;
+		const auto count = std::min(_count, static_cast<uint32_t>(left));
+
+		if(!count)
+			return 0;
+
+		const auto movesS = dualS || agmS == AddressGenMode::SingleCounterApostInc;
+		const auto movesD = dualD || agmD == AddressGenMode::SingleCounterApostInc;
+
+		// an address that wraps is left to the path that knows how each mode does it
+		if((movesS && m_dsr + count > 0xffffff) || (movesD && m_ddr + count > 0xffffff))
+			return 0;
+
+		const auto areaD = getDestinationSpace();
+
+		if(_source)
+		{
+			if(!movesD || areaD == MemArea_P || isPeripheralAddr(areaD, m_ddr, count) || externalBusOverlap(areaD, m_ddr, count))
+				return 0;
+
+			auto& dsp = m_peripherals.getDSP();
+
+			for(uint32_t i=0; i<count; ++i)
+				dsp.memWrite(areaD, m_ddr + i, _source[i]);
+		}
+		else
+		{
+			const auto areaS = getSourceSpace();
+
+			if(movesD || areaD != MemArea_X || (m_ddr != Essi::ESSI0_TX0 && m_ddr != Essi::ESSI1_TX0))
+				return 0;
+			if(!movesS || isPeripheralAddr(areaS, m_dsr, count))
+				return 0;
+		}
+
+		if(movesS)
+			m_dsr += count;
+		if(movesD)
+			m_ddr += count;
+		left -= count;
+
+		return count;
+	}
+
 	uint32_t DmaChannel::execRequests(const uint32_t _count, const TWord* _source)
 	{
 		// One call of execTransfer() has to be one word: a line or a block per call would run past _count, and
@@ -409,6 +472,11 @@ namespace dsp56k
 
 		while(moved < _count && bittest(m_dcr, De) && m_dsrWritten && m_ddrWritten)
 		{
+			const auto words = moveWordsOfLine(_count - moved - 1, next);
+			moved += words;
+			if(next)
+				next += words;
+
 			++moved;
 
 			// The supplied words are in use only while this channel moves its word. finishTransfer() is the request of
@@ -446,6 +514,10 @@ namespace dsp56k
 
 		while(stored < _count)
 		{
+			const auto words = moveWordsOfLine(_count - stored - 1, next);
+			stored += words;
+			next += words;
+
 			// Memory only. Every transfer path writes its next word to DDR: a peripheral register or a device on the external
 			// bus there would take the word now and again when the transfer is served (the same tests as memWrite)
 			if(isPeripheralAddr(areaD, m_ddr) || (areaD != MemArea_P && externalBusOverlap(areaD, m_ddr, 1)))

@@ -94,7 +94,7 @@ namespace dsp56k
 		// and no other notify posts a credit that a later wait could consume without anything produced
 		void notify()
 		{
-			const auto prev = m_count.fetch_add(1, std::memory_order_release);
+			const auto prev = add(1, std::memory_order_release);
 
 	        if (prev == -1)
 		        m_sem.notify();
@@ -102,7 +102,7 @@ namespace dsp56k
 
 		void notify(const uint32_t _count)
 		{
-			const auto prev = m_count.fetch_add(static_cast<int>(_count), std::memory_order_release);
+			const auto prev = add(static_cast<int>(_count), std::memory_order_release);
 
 	        if (prev < 0 && prev + static_cast<int>(_count) >= 0)
 				m_sem.notify();
@@ -110,7 +110,7 @@ namespace dsp56k
 
 		void wait()
 		{
-			const int prev = m_count.fetch_sub(1, std::memory_order_acquire);
+			const int prev = add(-1, std::memory_order_acquire);
 
 			if (prev < 1)
 				m_sem.wait();
@@ -120,7 +120,7 @@ namespace dsp56k
 		{
 			const int count = static_cast<int>(_count);
 
-			const int prev = m_count.fetch_sub(count, std::memory_order_acquire);
+			const int prev = add(-count, std::memory_order_acquire);
 
 			if (prev < count)
 				m_sem.wait();
@@ -137,8 +137,26 @@ namespace dsp56k
 			}
 			return false;
 		}
+
+		/*	For a user that produces and consumes on one thread at a time, handed over with a lock of its own if it
+			changes. The count then needs no locked instructions, which cost more than what a ring transfers.
+			Set it before the first use.
+		*/
+		void setSingleThreaded(const bool _singleThreaded)	{ m_singleThreaded = _singleThreaded; }
+
 	private:
+		int add(const int _count, const std::memory_order _order)
+		{
+			if(!m_singleThreaded)
+				return m_count.fetch_add(_count, _order);
+
+			const auto prev = m_count.load(std::memory_order_relaxed);
+			m_count.store(prev + _count, std::memory_order_relaxed);
+			return prev;
+		}
+
 		std::atomic<int> m_count;
+		bool m_singleThreaded = false;
 		Semaphore m_sem;
 	};
 	
@@ -149,5 +167,6 @@ namespace dsp56k
 	    void notify(uint32_t _count = 1)					{}
 		void wait(uint32_t _count = 1)						{}
 		bool tryWait()									{return true;}
+		void setSingleThreaded(bool)						{}
 	};
 };

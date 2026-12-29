@@ -207,6 +207,7 @@ namespace dsp56k
 		TWord* getMemPtr(EMemArea _area, TWord _addr) const;
 
 		bool execTransfer();
+		uint32_t moveWordsOfLine(uint32_t _count, const TWord* _source);
 		void finishTransfer();
 
 		const TWord m_index;

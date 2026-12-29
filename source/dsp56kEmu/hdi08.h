@@ -98,6 +98,13 @@ namespace dsp56k
 		void writeRX(const TWord* _data, size_t _count);
 		void clearRX();
 
+		// The host runs on the thread of the DSP, see RingBuffer::setSingleThreaded
+		void setSingleThreaded(const bool _singleThreaded)
+		{
+			m_dataRX.setSingleThreaded(_singleThreaded);
+			m_dataTX.setSingleThreaded(_singleThreaded);
+		}
+
 		const auto& rxData() const { return m_dataRX; }
 		const auto& txData() const { return m_dataTX; }
 

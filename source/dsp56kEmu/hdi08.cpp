@@ -60,6 +60,9 @@ namespace dsp56k
 
 		// Apply pending host flags, if applicable
 		// taken in one go: a second change stored between a load and a store of -1 would be lost for good
+		if(m_pendingHostFlags01.load(std::memory_order_relaxed) < 0)
+			return m_hsr;
+
 		const auto hf01 = m_pendingHostFlags01.exchange(-1, std::memory_order_acq_rel);
 
 		if(hf01 < 0)

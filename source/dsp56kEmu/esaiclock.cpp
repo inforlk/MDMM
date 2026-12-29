@@ -82,6 +82,10 @@ namespace dsp56k
 		const auto ic = *m_dspInstructionCounter;
 		auto diff = ic - m_lastClock;
 
+		// Most passes are for another peripheral, a host word for example, with no slot due
+		if(diff < m_cyclesPerSample && !m_hasFineEsais)
+			return scheduleDelay(static_cast<uint32_t>(m_cyclesPerSample - diff));
+
 		// Fine-scheduled ESSIs run at their CRA-derived slot period independently of the audio base tick. Track the
 		// nearest deadline without changing the base-tick path when no fine schedule is active.
 		uint32_t fineDelay = static_cast<uint32_t>(m_cyclesPerSample);
@@ -208,6 +212,12 @@ namespace dsp56k
 	uint32_t EsxiClock::scheduleDelay(const uint32_t _cycles) noexcept
 	{
 		m_nextCycleDeadline = _cycles;
+
+		// The cycle deadline is what counts then and nobody looks at the instructions. Measuring the ratio for them takes
+		// two divisions, which is a good part of a pass that has nothing to do
+		if(m_exactBaseTickDeadline && m_clockSource == ClockSource::Cycles)
+			return std::numeric_limits<uint32_t>::max();
+
 		return instructionsForCycles(_cycles);
 	}
 
