@@ -24,13 +24,15 @@ namespace md
 	// bits in the low byte. Ignore them when reading old bridge parameters; current
 	// callers serialize only the model because there is one supported execution path.
 	static constexpr uint32_t g_legacyDeviceFeatureMask = 0x0000000e;
-	static constexpr uint32_t g_deviceCustomDataModelMask = ~g_legacyDeviceFeatureMask;
+	// The device has a stereo output per track after its six original ones
+	static constexpr uint32_t g_deviceCustomDataTrackOutputs = 0x00000010;
+	static constexpr uint32_t g_deviceCustomDataModelMask = ~(g_legacyDeviceFeatureMask | g_deviceCustomDataTrackOutputs);
 
-	constexpr uint32_t deviceCustomData(const MachineModel _model)
+	constexpr uint32_t deviceCustomData(const MachineModel _model, const bool _trackOutputs = false)
 	{
-		return _model == MachineModel::Monomachine
+		return (_model == MachineModel::Monomachine
 			? g_deviceCustomDataMonomachine
-			: g_deviceCustomDataMachinedrum;
+			: g_deviceCustomDataMachinedrum) | (_trackOutputs ? g_deviceCustomDataTrackOutputs : 0);
 	}
 
 	constexpr MachineModel machineModelFromDeviceCustomData(const uint32_t _customData)
@@ -38,6 +40,11 @@ namespace md
 		return (_customData & g_deviceCustomDataModelMask) == g_deviceCustomDataMonomachine
 			? MachineModel::Monomachine
 			: MachineModel::Machinedrum;
+	}
+
+	constexpr uint32_t trackCount(const MachineModel _model)
+	{
+		return _model == MachineModel::Monomachine ? 6 : 16;
 	}
 
 	// MD OS 1.63 and MM OS 1.32b are distributed as 8 MiB firmware images.

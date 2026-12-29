@@ -22,6 +22,7 @@
 #include "mdscheduledmidi.h"
 #include "mdstate.h"
 #include "mdsysextransfer.h"
+#include "mdtrackoutputs.h"
 #include "mdturbomidi.h"
 #include "mdtransportdiagnostics.h"
 #include "mdtypes.h"
@@ -55,7 +56,7 @@ namespace md
 	class Hardware
 	{
 	public:
-		using AudioOutputs = std::array<std::vector<dsp56k::TWord>, 6>;
+		using AudioOutputs = std::array<std::vector<dsp56k::TWord>, g_codecChannels + 1>;	// and the frame numbers
 		Hardware(const std::vector<uint8_t>& _romData = {}, const std::string& _romName = {},
 			MachineModel _model = MachineModel::Machinedrum,
 			const std::vector<uint8_t>& _initialPatchRam = {},
@@ -89,6 +90,10 @@ namespace md
 		uint64_t firmwareFingerprint() const { return m_firmwareFingerprint; }
 		// Where to put the tracks' levels, if anybody wants them. Same thread as processAudio.
 		void setMeters(Meters* _meters) { m_meters = _meters; }
+		// The stereo track outputs, which follow the codec's six channels in processAudio's outputs. Off unless asked
+		// for, silent with a firmware image whose tracks' places in memory are not known.
+		void enableTrackOutputs();
+		bool hasTrackOutputs() const { return m_trackOutputs != nullptr; }
 		bool supportsRamRecordingMode() const
 		{
 			return m_model == MachineModel::Machinedrum
@@ -556,6 +561,16 @@ namespace md
 		void readMeters();
 		Meters* m_meters = nullptr;
 		uint64_t m_metersBlock = 0;		// the block the levels were read in last
+
+		// The track outputs, see mdtrackoutputs.h
+		void readTrackOutputs(uint32_t _dsp);
+		void readMachinedrumTracks();
+		void readMonomachineTracks(uint32_t _dsp);
+		void playTrackOutputs(const synthLib::TAudioOutputs& _outputs, uint32_t _frames);
+		std::unique_ptr<TrackOutputs> m_trackOutputs;
+		std::array<uint32_t, 2> m_trackBlock{};			// per DSP: the block read last, by its first codec frame
+		std::array<uint32_t, 2> m_trackBlockCount{};	// and how many of its tracks were
+		uint32_t m_codecFrame = 0;		// number of the last frame taken from the codec
 		uint64_t m_schedDspOriginCycles[2]  = { 0, 0 };			// getCycles() at that transition
 		uint64_t m_schedDspOriginUcCycles[2] = { 0, 0 };		// exact host clock at that transition
 		std::atomic<bool> m_schedulerHostPumpDirty{true};

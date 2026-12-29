@@ -71,7 +71,12 @@ namespace md
 		dsp56k::RingBuffer<Frame, Capacity, false, false> m_frames;
 	};
 
-	using RealtimeHostAudioQueue = HostAudioQueue<6, dsp56k::Audio::RingBufferSize>;
+	// What the codec puts out per frame: six channels of audio. The number of the frame travels with them, so that
+	// what belongs to the frame but does not come from the codec can be found again (mdtrackoutputs.h).
+	inline constexpr size_t g_codecChannels = 6;
+	inline constexpr size_t g_codecFrameNumber = g_codecChannels;	// where a frame of the queue has it. 0: none
+
+	using RealtimeHostAudioQueue = HostAudioQueue<g_codecChannels + 1, dsp56k::Audio::RingBufferSize>;
 	using RealtimeHostAudioInputQueue = HostAudioQueue<2, dsp56k::Audio::RingBufferSize * 2>;
 
 	inline void mapCodecOutputFrame(RealtimeHostAudioQueue::Frame& _hostFrame,
@@ -203,16 +208,17 @@ namespace md
 	// offline blocks keeps fixed storage bounded without changing machine time.
 	// The stream plays once the cushion is in the queue: what the machine produced beyond it is played at
 	// the end of that chunk, where the newest frame belongs in time.
-	template<size_t Capacity, typename Advance>
-	HostAudioRenderResult renderHostAudio(HostAudioQueue<6, Capacity>& _queue,
-		std::array<std::vector<dsp56k::TWord>, 6>& _outputs,
+	template<size_t Channels, size_t Capacity, size_t Outputs, typename Advance>
+	HostAudioRenderResult renderHostAudio(HostAudioQueue<Channels, Capacity>& _queue,
+		std::array<std::vector<dsp56k::TWord>, Outputs>& _outputs,
 		const uint32_t _frames, HostAudioOutputStream& _stream, Advance&& _advance)
 	{
 		static_assert(Capacity > g_hostAudioOutputSpareFrames, "the queue cannot hold the spare frames");
+		static_assert(Outputs >= g_codecChannels && Outputs <= Channels, "outputs without a source");
 		static_assert(g_hostAudioOutputSpareFrames >= g_hostAudioOutputCushionFrames, "the cushion would be trimmed");
 		using State = HostAudioOutputStream::State;
 
-		typename HostAudioQueue<6, Capacity>::Frame frame{};
+		typename HostAudioQueue<Channels, Capacity>::Frame frame{};
 		HostAudioRenderResult result;
 		uint32_t outputOffset = 0;
 		while(outputOffset < _frames)
@@ -225,18 +231,18 @@ namespace md
 			{
 				while(chunkOutput < chunk && _queue.pop(frame))
 				{
-					for(uint32_t channel = 0; channel < frame.size(); ++channel)
+					for(size_t channel = 0; channel < _outputs.size(); ++channel)
 						_outputs[channel][outputOffset + chunkOutput] = frame[channel];
 					++chunkOutput;
 				}
 			};
 			const auto silent = [&]
 			{
-				for(const auto& output : _outputs)
+				for(size_t channel = 0; channel < g_codecChannels; ++channel)
 				{
 					for(uint32_t i = 0; i < chunk; ++i)
 					{
-						if(output[outputOffset + i])
+						if(_outputs[channel][outputOffset + i])
 							return false;
 					}
 				}

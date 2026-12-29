@@ -41,6 +41,8 @@ namespace mdJucePlugin
 			juce::File standalonePlusDriveFile;
 			// Where a project that fails to load is kept. Ephemeral instances without one keep none.
 			std::optional<std::string> rescueFolder;
+			// What wantsTrackOutputs is for the others
+			bool trackOutputs = false;
 		};
 
 	    AudioPluginAudioProcessor();
@@ -53,6 +55,12 @@ namespace mdJucePlugin
 	    ~AudioPluginAudioProcessor() override;
 
 		md::MachineModel getModel() const { return m_model; }
+
+		// A stereo output for each track besides the machine's own outputs. Hosts learn what outputs a plug-in has
+		// when they load it, so what is set here is for the instances loaded from then on.
+		bool hasTrackOutputs() const { return getBusCount(false) > 3; }
+		bool wantsTrackOutputs() { return getConfig().getBoolValue("trackOutputs", false); }
+		void setWantsTrackOutputs(bool _wanted);
 		static md::MachineModel getCompiledProductModel();
 		static bool hasEmbeddedProductResource(std::string_view _filename);
 		juce::File getInstalledFactoryStorageImage() const;
@@ -166,14 +174,16 @@ namespace mdJucePlugin
 		juce::File getStartupMemoryFile(const juce::String& _name) const;
 		// Calls _func(bridge, memory) under the device lock. False if the machine is not ready for it.
 		template<typename F> bool withPatchMemory(const F& _func);
-		static BusesProperties createBusesProperties();
+		static BusesProperties createBusesProperties(md::MachineModel _model, bool _trackOutputs);
+		static bool readTrackOutputsWanted(md::MachineModel _model);
 		bool isBusesLayoutSupported(const BusesLayout& _layout) const override;
 		AudioPluginAudioProcessor(md::MachineModel _model,
 			std::vector<uint8_t> _initialPatchRam, bool _allowMcpServer,
 			bool _ephemeralConfig,
 			std::optional<std::string> _deviceHomePath = std::nullopt,
 			juce::File _standalonePlusDriveFile = {},
-			std::optional<std::string> _rescueFolder = std::nullopt);
+			std::optional<std::string> _rescueFolder = std::nullopt,
+			std::optional<bool> _trackOutputs = std::nullopt);
 		// Prepare a cold reboot of the live Machinedrum from its own project state,
 		// optionally with a replacement +Drive, then commit it only if nothing
 		// changed meanwhile.

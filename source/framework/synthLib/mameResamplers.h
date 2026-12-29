@@ -53,7 +53,9 @@ namespace synthLib
         uint32_t m_phases = 0;
         uint32_t m_phaseShift = 0;
 
-        std::vector<std::vector<float>> m_coefficients;
+        using Coefficients = std::vector<std::vector<float>>; // per phase
+        std::shared_ptr<const Coefficients> createCoefficients(uint32_t hlen) const;
+        std::shared_ptr<const Coefficients> m_coefficients;
         mutable std::vector<float> m_scratchBuffer;
     };
 

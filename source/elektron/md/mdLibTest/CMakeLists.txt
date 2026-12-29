@@ -277,6 +277,17 @@ set_tests_properties(mdAudioFirmwareTest PROPERTIES
 
 set_property(TARGET mdAudioFirmwareTest PROPERTY FOLDER "Elektron/test")
 
+# The optional track outputs against the machine's own mix
+add_executable(mdTrackOutputsFirmwareTest mdTrackOutputsFirmwareTest.cpp)
+target_link_libraries(mdTrackOutputsFirmwareTest PRIVATE mdLib)
+foreach(MODEL md mm)
+	add_test(NAME ${MODEL}TrackOutputsFirmwareTest COMMAND mdTrackOutputsFirmwareTest --${MODEL})
+	set_tests_properties(${MODEL}TrackOutputsFirmwareTest PROPERTIES
+		LABELS "FirmwareTest;AudioIo"
+		SKIP_RETURN_CODE 77)
+endforeach()
+set_property(TARGET mdTrackOutputsFirmwareTest PROPERTY FOLDER "Elektron/test")
+
 # The block link against the serial path it replaces: engages on OS 1.63, same waveform out.
 add_executable(mdBlockLinkFirmwareTest mdBlockLinkFirmwareTest.cpp)
 target_link_libraries(mdBlockLinkFirmwareTest PRIVATE mdLib)

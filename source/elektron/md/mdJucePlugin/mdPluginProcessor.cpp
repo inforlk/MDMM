@@ -176,12 +176,16 @@ namespace
 	pluginLib::Processor::Properties makeProcessorProperties(const md::MachineModel _model)
 	{
 		const auto compiled = pluginLib::initProcessorProperties();
+		// First channel of each output bus: the machine's three, then a stereo pair per track
+		std::vector<size_t> outputBusOffsets;
+		for(size_t bus = 0; bus < 3 + md::trackCount(_model); ++bus)
+			outputBusOffsets.push_back(2 * bus);
 		return {
 			productName(_model), compiled.vendor, compiled.isSynth,
 			compiled.wantsMidiInput, compiled.producesMidiOut, compiled.isMidiEffect,
 			_model == md::MachineModel::Monomachine ? "Tmno" : "Tmdr",
 			compiled.lv2Uri, compiled.binaryData, dataFolderName(_model),
-			{0}, {0, 2, 4}
+			{0}, outputBusOffsets
 		};
 	}
 
@@ -814,7 +818,7 @@ namespace mdJucePlugin
 		EphemeralConfig _config, const bool _allowMcpServer) :
 		AudioPluginAudioProcessor(_model, std::vector<uint8_t>{}, _allowMcpServer, true,
 			std::move(_config.deviceHomePath), std::move(_config.standalonePlusDriveFile),
-			std::move(_config.rescueFolder))
+			std::move(_config.rescueFolder), _config.trackOutputs)
 	{
 	}
 
@@ -823,8 +827,10 @@ namespace mdJucePlugin
 		const bool _ephemeralConfig,
 		std::optional<std::string> _deviceHomePath,
 		juce::File _standalonePlusDriveFile,
-		std::optional<std::string> _rescueFolder) :
-		Processor(createBusesProperties(),
+		std::optional<std::string> _rescueFolder,
+		const std::optional<bool> _trackOutputs) :
+		Processor(createBusesProperties(_model, _trackOutputs ? *_trackOutputs
+				: !_ephemeralConfig && readTrackOutputsWanted(_model)),
 			getOptions(_model, _ephemeralConfig), makeProcessorProperties(_model),
 			_allowMcpServer, _ephemeralConfig
 				? jucePluginEditorLib::Processor::ConfigMode::Ephemeral
@@ -951,17 +957,48 @@ namespace mdJucePlugin
 		return accepted;
 	}
 
-	juce::AudioProcessor::BusesProperties AudioPluginAudioProcessor::createBusesProperties()
+	bool AudioPluginAudioProcessor::readTrackOutputsWanted(const md::MachineModel _model)
+	{
+		// The standalone plays the main outputs only
+		if(juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_Standalone)
+			return false;
+		// The processor's own settings are not there yet when its buses are made
+		return juce::PropertiesFile(getOptions(_model, false)).getBoolValue("trackOutputs", false);
+	}
+
+	void AudioPluginAudioProcessor::setWantsTrackOutputs(const bool _wanted)
+	{
+		getConfig().setValue("trackOutputs", _wanted);
+		getConfig().saveIfNeeded();
+	}
+
+	juce::AudioProcessor::BusesProperties AudioPluginAudioProcessor::createBusesProperties(
+		const md::MachineModel _model, const bool _trackOutputs)
 	{
 		// Match the established Gearmulator bus model: plug-in hosts may enable the
 		// two auxiliary stereo buses, while JUCE Standalone deliberately disables
 		// non-main buses and opens the physical device as stereo. Keeping one stable
 		// topology also removes wrapper-dependent construction from the processor.
-		return BusesProperties()
+		auto buses = BusesProperties()
 			.withInput("Input A/B", juce::AudioChannelSet::stereo(), true)
 			.withOutput("Main A/B", juce::AudioChannelSet::stereo(), true)
 			.withOutput("Out C/D", juce::AudioChannelSet::stereo(), false)
 			.withOutput("Out E/F", juce::AudioChannelSet::stereo(), false);
+		// Only if asked for: CLAP hosts are told of every bus as an active one, whatever its default here
+		if(_trackOutputs)
+		{
+			// The names on the machine's panel. The Monomachine's tracks have none.
+			static constexpr std::array<const char*, 16> names{"BD", "SD", "HT", "MT", "LT", "CP", "RS", "CB",
+				"CH", "OH", "RC", "CC", "M1", "M2", "M3", "M4"};
+			for(uint32_t t = 0; t < md::trackCount(_model); ++t)
+			{
+				auto name = "Track " + juce::String(t + 1);
+				if(_model == md::MachineModel::Machinedrum)
+					name << " " << names[t];
+				buses.addBus(false, name, juce::AudioChannelSet::stereo(), false);
+			}
+		}
+		return buses;
 	}
 
 	AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
@@ -1053,7 +1090,7 @@ namespace mdJucePlugin
 			&& input != juce::AudioChannelSet::stereo())
 			return false;
 
-		if(_layout.outputBuses.size() != 3
+		if(_layout.outputBuses.size() != getBusCount(false)
 			|| _layout.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
 			return false;
 
@@ -1496,7 +1533,7 @@ namespace mdJucePlugin
 	{
 		// The model and home path always come from this processor; the remaining fields from the caller
 		synthLib::DeviceCreateParams params = _params;
-		params.customData = md::deviceCustomData(m_model);
+		params.customData = md::deviceCustomData(m_model, hasTrackOutputs());
 		params.homePath = m_deviceHomePath ? *m_deviceHomePath : getDataFolder();
 		auto d = std::make_unique<md::Device>(params, m_initialPatchRam);
 		if(!d->isValid())
@@ -2019,7 +2056,7 @@ namespace mdJucePlugin
 	void AudioPluginAudioProcessor::getRemoteDeviceParams(synthLib::DeviceCreateParams& _params) const
 	{
 		Processor::getRemoteDeviceParams(_params);
-		_params.customData = md::deviceCustomData(m_model);
+		_params.customData = md::deviceCustomData(m_model, hasTrackOutputs());
 
 		auto rom = md::RomLoader::findROM(m_model);
 

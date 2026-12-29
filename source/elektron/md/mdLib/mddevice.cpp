@@ -124,6 +124,7 @@ namespace md
 		const std::vector<uint8_t>& _initialPatchRam)
 		: synthLib::Device(_params)
 		, m_model(machineModelFromDeviceCustomData(_params.customData))
+		, m_trackOutputs((_params.customData & g_deviceCustomDataTrackOutputs) != 0)
 		, m_frontPanelPublisher(std::make_shared<FrontPanelPublisher>())
 		, m_preparationContext(new PreparationContext(_params, m_model))
 		, m_mdFlashCacheFilename(mdFlashCacheFilename(_params, m_model))
@@ -135,6 +136,8 @@ namespace md
 		m_hardware = std::make_unique<Hardware>(_params.romData, _params.romName, m_model,
 			loadInitialPatchRam(_params, m_model, _initialPatchRam), m_frontPanelPublisher,
 			initialFlash.flash, initialFlash.cache);
+		if(m_trackOutputs)
+			m_hardware->enableTrackOutputs();
 		if(m_model == MachineModel::Machinedrum)
 			updateRomBaseline(*m_hardware);
 	}
@@ -560,6 +563,8 @@ namespace md
 		m_frontPanelPublisher->reset();
 		_prepared.m_hardware->setFrontPanelPublisher(m_frontPanelPublisher);
 		m_hardware.swap(_prepared.m_hardware);
+		if(m_trackOutputs)
+			m_hardware->enableTrackOutputs();
 		++m_hardwareEpoch;
 		m_bootPlay.restart();
 		m_sysexRecorder.interrupt();
@@ -753,7 +758,7 @@ namespace md
 
 	uint32_t Device::getChannelCountOut()
 	{
-		return 6;
+		return static_cast<uint32_t>(g_codecChannels) + (m_trackOutputs ? 2 * trackCount(m_model) : 0);
 	}
 
 	bool Device::setDspClockPercent(const uint32_t _percent)

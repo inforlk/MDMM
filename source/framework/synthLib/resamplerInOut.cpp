@@ -249,7 +249,7 @@ namespace synthLib
 		queuedOut.swap(m_pendingMidiOut);
 
 		// prewarm to calculate latency
-		std::array<std::vector<float>, 12> data;
+		std::array<std::vector<float>, std::tuple_size_v<TAudioOutputs>> data;
 
 		TAudioInputs ins;
 		TAudioOutputs outs;

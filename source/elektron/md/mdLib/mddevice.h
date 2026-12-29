@@ -282,6 +282,7 @@ namespace md
 		void failProjectStateRestore(std::string _error);
 
 		const MachineModel m_model;
+		const bool m_trackOutputs;
 		std::shared_ptr<FrontPanelPublisher> m_frontPanelPublisher;
 		std::shared_ptr<const PreparationContext> m_preparationContext;
 		std::unique_ptr<Hardware> m_hardware;

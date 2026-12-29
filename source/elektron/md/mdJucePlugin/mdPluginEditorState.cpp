@@ -274,6 +274,18 @@ namespace mdJucePlugin
 			external.has_value(), external == true,
 			[&processor] { processor.setTempoExternal(true); });
 		_menu.addSubMenu("Tempo sync", std::move(tempo));
+		if(!processor.isStandalone())
+		{
+			const auto wanted = processor.wantsTrackOutputs();
+			juceRmlUi::Menu tracks;
+			tracks.addEntry("Off", true, !wanted, [&processor] { processor.setWantsTrackOutputs(false); });
+			tracks.addEntry("One stereo output per track", true, wanted,
+				[&processor] { processor.setWantsTrackOutputs(true); });
+			tracks.addSeparator();
+			tracks.addEntry(wanted == processor.hasTrackOutputs() ? "For plug-ins loaded from now on"
+				: "Load the plug-in again to use this setting", false, false, {});
+			_menu.addSubMenu("Track outputs", std::move(tracks));
+		}
 		addKitMenu(_menu);
 		addStartupMemoryMenu(_menu);
 		addPanelMenu(_menu);

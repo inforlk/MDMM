@@ -147,6 +147,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <mutex>
 
 namespace synthLib
 {
@@ -198,18 +200,35 @@ namespace synthLib
             --filterLength;
         const uint32_t hlen = std::max(1u, filterLength / 2);
 
-        m_coefficients.resize(m_phases);
-        for (uint32_t i = 0; i != m_phases; ++i)
-            m_coefficients[i].resize(m_orderPerLane, 0.0f);
+        // A table is a few hundred KB. The channels of a device share one, so that it stays in the processor's cache.
+        static std::mutex tablesMutex;
+        static std::map<std::array<uint32_t, 4>, std::weak_ptr<const Coefficients>> tables;
+        const std::lock_guard lock(tablesMutex);
+        auto& table = tables[{fs, ft, m_orderPerLane, m_phases}];
+        m_coefficients = table.lock();
+        if (!m_coefficients)
+            table = m_coefficients = createCoefficients(hlen);
 
-        const double cutoff = std::min(fs / 2.0, ft / 2.0);
-        auto set_filter = [this](const uint32_t i, const float v)
+        m_delta = m_ftm % m_fsm;
+        m_skip = m_ftm / m_fsm;
+    }
+
+    std::shared_ptr<const MameResamplerHq::Coefficients> MameResamplerHq::createCoefficients(const uint32_t hlen) const
+    {
+        auto result = std::make_shared<Coefficients>();
+        auto& coefficients = *result;
+        coefficients.resize(m_phases);
+        for (uint32_t i = 0; i != m_phases; ++i)
+            coefficients[i].resize(m_orderPerLane, 0.0f);
+
+        const double cutoff = std::min(m_fs / 2.0, m_ft / 2.0);
+        auto set_filter = [&](const uint32_t i, const float v)
         {
             // Reversed, so that apply() reads the filter and the source in the same direction
-            m_coefficients[i % m_phases][m_orderPerLane - 1 - i / m_phases] = v;
+            coefficients[i % m_phases][m_orderPerLane - 1 - i / m_phases] = v;
         };
 
-        const double wc = 2.0 * kPi * cutoff / (double(fs) * double(m_fsm) / double(1u << m_phaseShift));
+        const double wc = 2.0 * kPi * cutoff / (double(m_fs) * double(m_fsm) / double(1u << m_phaseShift));
         const double a = wc / kPi;
 
         for (uint32_t i = 1; i != hlen; ++i)
@@ -227,14 +246,13 @@ namespace synthLib
         {
             float s = 0.0f;
             for (uint32_t j = 0; j != m_orderPerLane; ++j)
-                s += m_coefficients[i][j];
+                s += coefficients[i][j];
             const float inv = (s != 0.0f) ? (1.0f / s) : 1.0f;
             for (uint32_t j = 0; j != m_orderPerLane; ++j)
-                m_coefficients[i][j] *= inv;
+                coefficients[i][j] *= inv;
         }
 
-        m_delta = m_ftm % m_fsm;
-        m_skip = m_ftm / m_fsm;
+        return result;
     }
 
     uint32_t MameResamplerHq::computeGcd(uint32_t fs, uint32_t ft)
@@ -338,7 +356,7 @@ namespace synthLib
         for (uint32_t sample = 0; sample != samples; ++sample)
         {
             float acc = 0.0f;
-            const float* filter = m_coefficients[phase >> m_phaseShift].data();
+            const float* filter = (*m_coefficients)[phase >> m_phaseShift].data();
             const float* source = &m_scratchBuffer[static_cast<size_t>(s - rangeStart) + 1 - m_orderPerLane];
             for (uint32_t k = 0; k != order; ++k)
                 acc += filter[k] * source[k];

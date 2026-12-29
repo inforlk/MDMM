@@ -1433,6 +1433,8 @@ namespace md
 
 	void Hardware::processAudio(const synthLib::TAudioOutputs& _outputs, const uint32_t _frames, const uint32_t _latency)
 	{
+		if(m_trackOutputs)
+			m_trackOutputs->reserve(_frames);
 		processAudio(_frames, _latency);
 
 		if(m_meters && m_meters->wanted())
@@ -1447,13 +1449,15 @@ namespace md
 			m_meters->advance(_frames);
 		}
 
-		for(uint32_t ch = 0; ch < m_audioOutputs.size(); ++ch)
+		for(uint32_t ch = 0; ch < g_codecChannels; ++ch)
 		{
 			if(!_outputs[ch])
 				continue;
 			for(uint32_t i = 0; i < _frames; ++i)
 				_outputs[ch][i] = dsp56k::dsp2sample<float>(m_audioOutputs[ch][i]);
 		}
+		if(m_trackOutputs)
+			playTrackOutputs(_outputs, _frames);
 	}
 
 	void Hardware::processAudio(const synthLib::TAudioInputs& _inputs,
@@ -1524,14 +1528,15 @@ namespace md
 		while(!out.empty())
 		{
 			auto frame = out.pop_front();
-
+			++m_codecFrame;
 
 			if(m_schedHostAudioActive)
 			{
 				const bool dropped = m_schedHostAudio.emplace(
-					[&frame](RealtimeHostAudioQueue::Frame& _hostFrame)
+					[&frame, this](RealtimeHostAudioQueue::Frame& _hostFrame)
 				{
 					mapCodecOutputFrame(_hostFrame, frame);
+					_hostFrame[g_codecFrameNumber] = m_codecFrame;
 				});
 				if(dropped)
 					m_schedHostAudioOverflow.fetch_add(1, std::memory_order_relaxed);
@@ -1843,6 +1848,8 @@ namespace md
 				schedDrainCodecOutput();			// keep the mixer ESSI1 output ring shallow
 			if(who == 1 && m_meters && m_meters->wanted())
 				readMeters();
+			if(m_trackOutputs)
+				readTrackOutputs(who);
 		}
 
 
@@ -1851,6 +1858,28 @@ namespace md
 	}
 
 	// Both firmwares render in blocks and leave each track's samples of a block in a buffer of its own.
+	namespace
+	{
+		// Where the Machinedrum's mixer has the 32 samples of each track, X memory. Tracks for the main outputs fill
+		// the buffers from the first one on, those routed to an output of their own from the last one back.
+		std::array<dsp56k::TWord, 16> machinedrumTrackBuffers(const dsp56k::Memory& _mixer)
+		{
+			constexpr dsp56k::TWord mainOutputs = 6;
+			std::array<dsp56k::TWord, 16> buffers{};
+			dsp56k::TWord first = 0x200, last = 0x3e0;
+			for(uint32_t t = 0; t < buffers.size(); ++t)
+			{
+				const bool main = _mixer.get(dsp56k::MemArea_X, 0x6c8 + t) == mainOutputs;
+				buffers[t] = main ? first : last;
+				if(main)
+					first += 32;
+				else
+					last -= 32;
+			}
+			return buffers;
+		}
+	}
+
 	void Hardware::readMeters()
 	{
 		using dsp56k::MemArea_X;
@@ -1882,12 +1911,13 @@ namespace md
 			if(block == m_metersBlock)
 				return;
 			m_metersBlock = block;
+			const auto buffers = machinedrumTrackBuffers(mixer);
 			for(uint32_t t = 0; t < 16; ++t)
 			{
 				const auto gain = scale * static_cast<float>(std::abs(signedWord(mixer.get(MemArea_Y, 0x101 + 5 * t))))
 					/ fullScale;
 				if(gain > 0.0f)
-					m_meters->track(t, gain * peak(mixer, MemArea_X, 0x200 + blockFrames * t, blockFrames));
+					m_meters->track(t, gain * peak(mixer, MemArea_X, buffers[t], blockFrames));
 			}
 		}
 		else if(m_firmwareFingerprint == g_mmOs132bFingerprint)
@@ -1911,6 +1941,148 @@ namespace md
 					peak(producer, MemArea_X, 0x27d + blockFrames * t, blockFrames)));
 				m_meters->track(t + 3, peak(mixer, MemArea_X, done + blockFrames * t, blockFrames));
 			}
+		}
+	}
+
+	void Hardware::enableTrackOutputs()
+	{
+		if(!m_trackOutputs)
+			m_trackOutputs = std::make_unique<TrackOutputs>(trackCount(m_model),
+				m_model == MachineModel::Machinedrum ? 32 : 16);
+	}
+
+	void Hardware::playTrackOutputs(const synthLib::TAudioOutputs& _outputs, const uint32_t _frames)
+	{
+		const auto* const frames = m_audioOutputs[g_codecFrameNumber].data();
+		for(uint32_t t = 0; t < m_trackOutputs->tracks(); ++t)
+		{
+			const auto channel = g_codecChannels + 2 * static_cast<size_t>(t);
+			if(channel + 1 < _outputs.size() && _outputs[channel] && _outputs[channel + 1])
+				m_trackOutputs->read(t, frames, _frames, _outputs[channel], _outputs[channel + 1]);
+		}
+	}
+
+	// Called after every slice of a DSP, once the codec's frames up to here are counted. The position of the DMA that
+	// moves the codec's samples tells where in its block the firmware is, to the frame.
+	void Hardware::readTrackOutputs(const uint32_t _dsp)
+	{
+		if(m_firmwareFingerprint == g_mdOs163Fingerprint)
+		{
+			if(_dsp == 1)
+				readMachinedrumTracks();
+		}
+		else if(m_firmwareFingerprint == g_mmOs132bFingerprint)
+		{
+			readMonomachineTracks(_dsp);
+		}
+	}
+
+	void Hardware::readMachinedrumTracks()
+	{
+		// The mixer works in blocks of 32 frames. It takes the tracks from the producer one after the other, runs
+		// their effects, each into a buffer of its own, and mixes them when all 16 are there. From then on, about
+		// two thirds into the block, until the next block starts, the buffers and what they are mixed with stay.
+		using dsp56k::MemArea_X;
+		using dsp56k::MemArea_Y;
+		constexpr uint32_t blockFrames = 32;
+		constexpr dsp56k::TWord inputBegin = 0x100, inputEnd = 0x180;	// the codec's input, one block per half
+		constexpr uint32_t playedAfter = 52;	// frames from the start of a block to its first one in the main outputs
+
+		const auto position = m_dspMixer.getPeriph().getDMA().getDDR(0);
+		if(position < inputBegin || position >= inputEnd)
+			return;
+		const auto frame = ((position & (2 * blockFrames - 1)) + 1) / 2;
+		const auto& memory = m_dspMixer.dsp().memory();
+		const auto tracksStarted = memory.get(MemArea_Y, 0x1c5);	// 0 once they are mixed
+		if(frame < blockFrames / 3 || tracksStarted)
+			return;
+		const auto block = m_codecFrame - frame + playedAfter;
+		if(block == m_trackBlock[0])
+			return;
+		m_trackBlock[0] = block;
+
+		const auto signedWord = [](const dsp56k::TWord _word) { return static_cast<int32_t>(_word << 8) >> 8; };
+		const auto buffers = machinedrumTrackBuffers(memory);
+		for(uint32_t t = 0; t < 16; ++t)
+		{
+			// Level and volume together, and the pan as an index into the firmware's own two tables. The mix has a
+			// gain of 16, and what the master effects make of it in their factory setting is 0.17 dB less.
+			const auto gain = 15.7f * static_cast<float>(signedWord(memory.get(MemArea_Y, 0x101 + 5 * t)));
+			const auto panWord = memory.get(MemArea_Y, 0x102 + 5 * t);
+			const auto pan = (panWord > 0x7ecccd ? 0x7fffff : panWord) >> 10;
+			constexpr float scale = 1.0f / (8388608.0f * 8388608.0f * 8388608.0f);
+			const auto left = gain * scale * static_cast<float>(signedWord(memory.get(MemArea_X, 0x14a000 + pan)));
+			const auto right = gain * scale * static_cast<float>(signedWord(memory.get(MemArea_X, 0x148000 + pan)));
+
+			const auto out = m_trackOutputs->write(t, block);
+			for(uint32_t i = 0; i < blockFrames; ++i)
+			{
+				const auto sample = static_cast<float>(signedWord(memory.get(MemArea_X, buffers[t] + i)));
+				out.left[i] = left * sample;
+				out.right[i] = right * sample;
+			}
+		}
+	}
+
+	void Hardware::readMonomachineTracks(const uint32_t _dsp)
+	{
+		// Both DSPs work in blocks of 16 frames, at the same pace, and render three tracks each, one after the other.
+		// A finished track lies, in stereo and as it goes into the mix, in a buffer until the next one is copied
+		// there at the end of its rendering. The number of finished tracks shows in a pointer that moves on with them.
+		using dsp56k::MemArea_X;
+		constexpr uint32_t blockFrames = 16;
+		const bool mixer = _dsp == 1;
+		const auto& dsp = (mixer ? m_dspMixer : m_dspProducer).dsp();
+		const auto& memory = dsp.memory();
+
+		const auto buffer = memory.get(MemArea_X, mixer ? 0x2c3 : 0x243);
+		const auto firstMono = mixer ? memory.get(MemArea_X, 0x2cb) : buffer == 0x200 ? 0x24d : 0x27d;
+		const auto finished = (memory.get(MemArea_X, mixer ? 0x2c9 : 0x24b) - firstMono) / blockFrames;
+		if(finished < 1 || finished > 3)
+			return;
+		const auto pc = dsp.getPC().toWord();
+		if((pc >= 0xb3d && pc <= 0xb4b) || (mixer && pc >= 0xb8 && pc <= 0xc8))
+			return;		// it is copying a track, or moving the pointers on to the next block
+
+		// The codec's output is a ring of three blocks
+		constexpr dsp56k::TWord ringBegin = 0x140, ringEnd = 0x1a0;
+		constexpr int32_t ringFrames = (ringEnd - ringBegin) / 2;
+		const auto position = m_dspMixer.getPeriph().getDMA().getDSR(1);
+		if(position < ringBegin || position >= ringEnd)
+			return;
+		const auto frame = static_cast<int32_t>((position - ringBegin + 1) / 2);
+		uint32_t block;
+		if(mixer)
+		{
+			auto ahead = static_cast<int32_t>(memory.get(MemArea_X, 0x2c0) - ringBegin) / 2 - frame;
+			if(ahead < 0)
+				ahead += ringFrames;
+			if(ahead > 2 * static_cast<int32_t>(blockFrames))
+				ahead -= ringFrames;
+			block = m_codecFrame + ahead + 2;
+		}
+		else
+		{
+			const auto between = static_cast<int32_t>(std::lround(schedDspFramePos(1) - schedDspFramePos(0)));
+			constexpr std::array<int32_t, 3> middle{4, 8, 11};	// how far DSP2 is, less half a block
+			const auto now = frame + between - middle[finished - 1] + ringFrames;
+			const auto inBlock = now % static_cast<int32_t>(blockFrames);
+			block = m_codecFrame + between - inBlock - middle[finished - 1] + 50;
+		}
+		if(block != m_trackBlock[_dsp - 1])
+		{
+			m_trackBlock[_dsp - 1] = block;
+			m_trackBlockCount[_dsp - 1] = 0;
+		}
+		if(finished <= m_trackBlockCount[_dsp - 1])
+			return;
+		m_trackBlockCount[_dsp - 1] = finished;
+
+		const auto out = m_trackOutputs->write((mixer ? 2 : -1) + finished, block);
+		for(uint32_t i = 0; i < blockFrames; ++i)
+		{
+			out.left[i] = dsp56k::dsp2sample<float>(memory.get(MemArea_X, buffer + 2 * i));
+			out.right[i] = dsp56k::dsp2sample<float>(memory.get(MemArea_X, buffer + 2 * i + 1));
 		}
 	}
 

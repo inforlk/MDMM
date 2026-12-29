@@ -6,7 +6,7 @@
 namespace synthLib
 {
 	template<typename T> using TAudioInputsT		= std::array<const T*,4>;
-	template<typename T> using TAudioOutputsT		= std::array<T*,12>;
+	template<typename T> using TAudioOutputsT		= std::array<T*,40>;
 
 	using TAudioInputs		= TAudioInputsT<float>;
 	using TAudioOutputs		= TAudioOutputsT<float>;

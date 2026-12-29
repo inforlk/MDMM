@@ -296,6 +296,36 @@ namespace
 			"main-output-only layout was not restored");
 	}
 
+	void verifyTrackOutputs(const md::MachineModel _model)
+	{
+		mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig config;
+		config.trackOutputs = true;
+		mdJucePlugin::AudioPluginAudioProcessor processor(_model, config, false);
+		const auto tracks = static_cast<int>(md::trackCount(_model));
+		require(processor.hasTrackOutputs() && processor.getBusCount(false) == 3 + tracks,
+			"expected an output bus per track after the original three");
+		require(processor.getTotalNumOutputChannels() == 2, "a track output is enabled by default");
+		require(processor.getBus(false, 0)->getName() == "Main A/B" && processor.getBus(false, 2)->getName() == "Out E/F",
+			"the original outputs changed their places");
+		require(processor.getBus(false, 3)->getName()
+			== (_model == md::MachineModel::Machinedrum ? "Track 1 BD" : "Track 1"), "unexpected track output name");
+		const auto& offsets = processor.getProperties().logicalOutputBusOffsets;
+		for(int bus = 0; bus < processor.getBusCount(false); ++bus)
+			require(offsets.at(static_cast<size_t>(bus)) == static_cast<size_t>(2 * bus),
+				"an output bus plays the channels of another one");
+
+		auto layout = processor.getBusesLayout();
+		layout.outputBuses.set(2 + tracks, juce::AudioChannelSet::stereo());
+		require(processor.setBusesLayout(layout) && processor.getTotalNumOutputChannels() == 4,
+			"host could not enable a single track output");
+		for(auto& bus : layout.outputBuses)
+			bus = juce::AudioChannelSet::stereo();
+		require(processor.setBusesLayout(layout) && processor.getTotalNumOutputChannels() == 6 + 2 * tracks,
+			"host could not enable all track outputs");
+		layout.outputBuses.removeLast();
+		require(!processor.checkBusesLayoutSupported(layout), "a layout without the last track was accepted");
+	}
+
 	void verifyStandaloneLayout(const md::MachineModel _model)
 	{
 		require(!juce::StandalonePluginHolder::shouldAutoOpenAudioInput(2),
@@ -691,7 +721,9 @@ int main()
 	try
 	{
 		verifyModel(md::MachineModel::Machinedrum);
+		verifyTrackOutputs(md::MachineModel::Machinedrum);
 		verifyModel(md::MachineModel::Monomachine);
+		verifyTrackOutputs(md::MachineModel::Monomachine);
 		verifyStandaloneLayout(md::MachineModel::Machinedrum);
 		verifyStandaloneLayout(md::MachineModel::Monomachine);
 		verifySparseDeviceCallbacks();
