@@ -11,6 +11,8 @@
 #include "mdPluginProcessor.h"
 #include "mdSequencerView.h"
 
+#include "juceUiLib/messageBox.h"
+
 #include "juceRmlUi/juceRmlComponent.h"
 #include "juceRmlUi/rmlElemCanvas.h"
 #include "juceRmlUi/rmlInterfaces.h"
@@ -74,18 +76,27 @@ namespace
 			throw std::runtime_error(_message);
 	}
 
-	mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig isolatedConfig()
+	// An own data folder, so no user storage is loaded or written.
+	struct DataFolder
 	{
-		mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig config;
-		config.deviceHomePath = std::string{};	// no user storage is loaded or written
-		return config;
-	}
+		DataFolder() { require(folder.createDirectory().wasOk(), "could not create a data folder"); }
+		~DataFolder() { folder.deleteRecursively(); }
+
+		mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig config() const
+		{
+			mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig result;
+			result.deviceHomePath = folder.getFullPathName().toStdString();
+			return result;
+		}
+
+		const juce::File folder = juce::File::createTempFile("mdSequencerViewTest");
+	};
 
 	class Machine
 	{
 	public:
 		explicit Machine(const md::MachineModel _model)
-			: m_processor(_model, isolatedConfig(), false), m_audio(2, g_blockSize)
+			: m_processor(_model, m_folder.config(), false), m_audio(2, g_blockSize)
 		{
 			m_processor.setForceSoftwareRendererForSession(true);
 			static_cast<juce::AudioProcessor&>(m_processor).prepareToPlay(48000.0, g_blockSize);
@@ -161,9 +172,12 @@ namespace
 			{
 				require(waited < 60 * 48000 / g_blockSize, "firmware did not become ready");
 				process(20);
+				// A Machinedrum without its factory data formats its flash first and starts again.
+				(void)m_processor.serviceFactoryInitialization();
 				if(withDevice([](md::Device& _device)
 					{
-						return _device.getHardware().isFirmwareMidiReady() && _device.getRamBridge()->isAvailable();
+						return _device.getHardware().isFirmwareMidiReady() && _device.getRamBridge()->isAvailable()
+							&& !_device.getHardware().isFactoryFlashInitializationExpected();
 					}))
 					break;
 			}
@@ -189,6 +203,7 @@ namespace
 		}
 
 	private:
+		const DataFolder m_folder;
 		mdJucePlugin::AudioPluginAudioProcessor m_processor;
 		juce::AudioBuffer<float> m_audio;
 		juce::MidiBuffer m_midi;
@@ -683,6 +698,52 @@ namespace
 			+ ", not " + std::to_string(base + 6 * dir));
 		require(model.base(track, volume) == kitAfter && locks(track, run) == 0xff, "kit edit left a lock or a stale view");
 		std::cout << "  kit volume " << kitBefore << " -> " << kitAfter << '\n';
+
+		// With the machine's MIDI channel off neither a mute nor a kit value gets there. The board says so and offers
+		// to turn it on, once however long the drag; after that both work.
+		{
+			genericUI::MessageBox::setHeadless(true);
+			auto& controller = dynamic_cast<mdJucePlugin::Controller&>(machine.processor().getController());
+			const auto offers = []
+			{
+				std::vector<genericUI::MessageBox::Dialog> open;
+				for(const auto& dialog : genericUI::MessageBox::getDialogs())
+					if(dialog.open)
+						open.push_back(dialog);
+				return open;
+			};
+			machine.withDevice([](md::Device& _device)
+			{
+				md::MicrocontrollerRamBridgeMemory memory(_device.getHardware().getUC());
+				_device.getRamBridge()->writeBaseChannel(memory, 0x7f);
+			});
+			controller.loadGlobal(0);
+			controller.requestAutomationState();
+			for(int k = 0; k < 100 && controller.getAutomationBaseChannel() < 16; ++k)
+				board.settle();
+			require(controller.getAutomationBaseChannel() == 0x7f && machine.processor().isMidiChannelOff(),
+				"the machine's channel did not turn off: " + std::to_string(controller.getAutomationBaseChannel()) + " " + std::to_string(machine.processor().isMidiChannelOff()));
+			sliderDrag(track, volume, -5 * dir);
+			require(offers().size() == 1, "the slider offered the channel " + std::to_string(offers().size()) + " times");
+			require(machine.readKit().params[static_cast<size_t>(track)][volume] == kitAfter, "a kit value got through");
+			require(genericUI::MessageBox::answer(offers().front().id, genericUI::MessageBox::Result::Yes), "no answer");
+			for(int k = 0; k < 100 && controller.getAutomationBaseChannel() > 15; ++k)
+				board.settle();
+			require(controller.getAutomationBaseChannel() == 0 && !machine.processor().isMidiChannelOff(),
+				"the machine's channel did not turn on");
+			board.settle(40);
+			require(std::abs(machine.readKit().params[static_cast<size_t>(track)][volume] - (kitAfter - 5 * dir)) <= 1,
+				"the slider's value did not follow");
+			board.click(board.centre(model.muteRect(track)));
+			board.settle(20);
+			require(machine.readMutes() == 1 << track && offers().empty(), "no mute with the channel on");
+			board.click(board.centre(model.muteRect(track)));
+			board.settle(20);
+			require(machine.readMutes() == 0, "no unmute with the channel on");
+			sliderDrag(track, volume, 5 * dir);
+			board.settle(20);
+			std::cout << "  channel off: offered, turned on, slider and mute work\n";
+		}
 
 		// Two tracks picked by name: the menu chooses for both, and the slider turns both kits.
 		// The other track needs a free step for a trig of its own below.

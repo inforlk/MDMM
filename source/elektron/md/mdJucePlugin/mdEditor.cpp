@@ -361,6 +361,34 @@ namespace mdJucePlugin
 			});
 	}
 
+	void Editor::offerMidiChannel()
+	{
+		// A drag asks on every step of the mouse; once answered, the rest of it should not ask again.
+		constexpr double repeatMilliseconds = 2000.0;
+		auto& processor = dynamic_cast<AudioPluginAudioProcessor&>(getProcessor());
+		if(m_midiChannelOffered || m_controller.getAutomationBaseChannel() < 16
+			|| juce::Time::getMillisecondCounterHiRes() < m_midiChannelAnswered + repeatMilliseconds
+			|| !processor.isMidiChannelOff())
+			return;
+		m_midiChannelOffered = true;
+		const std::weak_ptr<void> lifetime = m_lifetimeToken;
+		const auto channels = getModel() == md::MachineModel::Machinedrum ? "1-4" : "1-6";
+		genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Question,
+			"Turn on the machine's MIDI channel?",
+			std::string("BASE CHANNEL is off in this machine's GLOBAL settings. Mute, solo and the sound controls of the "
+				"Pattern view need it, and so do MIDI notes and automation from your DAW.\n\n"
+				"Turn it on (channels ") + channels + ")? Then click the mute or solo again.",
+			[lifetime, this, &processor](const genericUI::MessageBox::Result _answer)
+			{
+				if(lifetime.expired())
+					return;
+				m_midiChannelOffered = false;
+				m_midiChannelAnswered = juce::Time::getMillisecondCounterHiRes();
+				if(_answer == genericUI::MessageBox::Result::Yes)
+					processor.turnMidiChannelOn();
+			});
+	}
+
 	void Editor::createSequencerView()
 	{
 		auto* const rml = getRmlComponent();
@@ -383,6 +411,7 @@ namespace mdJucePlugin
 			},
 			[this](const int _track, const int _param, const int _value)
 			{
+				offerMidiChannel();
 				// Through the plugin's parameter, as a knob turned on the panel: the firmware takes it as such, and the
 				// host's automation follows.
 				const auto& descriptions = m_controller.getParameterDescriptions().getDescriptions();
@@ -398,6 +427,7 @@ namespace mdJucePlugin
 			},
 			[this](const int _track, const bool _muted)
 			{
+				offerMidiChannel();
 				return m_controller.sendTrackMute(_track, _muted);
 			});
 		m_sequencerView->setSelectPattern([this](const int _pattern)
@@ -558,6 +588,8 @@ namespace mdJucePlugin
 		for(uint8_t row = 0x20; row <= 0x26; ++row)
 			if(m_panelRows.combined(row).mask != 0)
 				return;
+		if(_target != lcdInteraction::g_tempoTarget)
+			offerMidiChannel();
 		(void)dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).resetLcdControl(_state, m_frontPanelSnapshot, _target);
 	}
 

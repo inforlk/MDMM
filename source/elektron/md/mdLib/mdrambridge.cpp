@@ -36,6 +36,7 @@ namespace md
 			0x100150e,
 			64, 0x1008ca, 0x460, 0x10000a, 0x100008,
 			0x1120ca, 0x112179, 0xb2,
+			0x11216c,
 			0x2818dd};
 
 		// Monomachine OS 1.32b. A pattern is one 0x1978-byte record, identical to its decoded SysEx dump. Trigs are
@@ -62,6 +63,7 @@ namespace md
 			0x2bda84,
 			128, 0x10059c, 0x2ba, 0x100028, 0x100023,
 			0x11629f, 0x1162a5, 0x108,
+			0x1162a1,
 			0x100007};
 
 		// The MM plays the length of the pattern it has loaded from three copies of it, which its scale setup sets with
@@ -856,6 +858,19 @@ namespace md
 	{
 		_mem.write8(m_layout.globalTempoIn + static_cast<uint32_t>(currentGlobal(_mem)) * m_layout.globalStride,
 			_external ? 1 : 0);
+	}
+
+	std::optional<uint8_t> RamBridge::readBaseChannel(RamBridgeMemory& _mem) const
+	{
+		const auto channel = _mem.read8(m_layout.globalBaseChannel
+			+ static_cast<uint32_t>(currentGlobal(_mem)) * m_layout.globalStride);
+		return channel < 16 ? std::optional<uint8_t>(channel) : std::nullopt;
+	}
+
+	void RamBridge::writeBaseChannel(RamBridgeMemory& _mem, const uint8_t _channel) const
+	{
+		_mem.write8(m_layout.globalBaseChannel
+			+ static_cast<uint32_t>(currentGlobal(_mem)) * m_layout.globalStride, _channel);
 	}
 
 	bool RamBridge::writeStoredKit(RamBridgeMemory& _mem, const int _kit, const std::vector<uint8_t>& _record) const

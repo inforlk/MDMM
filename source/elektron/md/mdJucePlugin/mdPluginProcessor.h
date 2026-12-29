@@ -100,6 +100,12 @@ namespace mdJucePlugin
 		// machine is starting, busy or runs a firmware whose memory is not known.
 		std::optional<bool> isTempoExternal();
 		bool setTempoExternal(bool _external);
+
+		// The machine's MIDI BASE CHANNEL, also in its global settings. With it off the machine takes no notes and no
+		// CCs, so neither automation nor the pattern board's mutes and sound controls reach it. False while the
+		// machine cannot tell.
+		bool isMidiChannelOff();
+		bool turnMidiChannelOn();
 		bool serviceFactoryInitialization();
 		bool serviceFormattedPlusDriveReboot();
 		bool serviceProjectStateRestore();

@@ -1946,6 +1946,31 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	bool AudioPluginAudioProcessor::isMidiChannelOff()
+	{
+		return withPatchMemory([](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			return !_bridge.readBaseChannel(_memory);
+		});
+	}
+
+	bool AudioPluginAudioProcessor::turnMidiChannelOn()
+	{
+		int slot = 0;
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			slot = _bridge.currentGlobal(_memory);
+			_bridge.writeBaseChannel(_memory, 0);
+			return true;
+		}))
+			return false;
+		auto& controller = static_cast<Controller&>(getController());
+		controller.loadGlobal(slot);
+		// Learn the channel now, not at the next poll.
+		controller.requestAutomationState();
+		return true;
+	}
+
 	void AudioPluginAudioProcessor::setRamRecordingMode(md::RamRecordingMode _mode)
 	{
 		if(m_model != md::MachineModel::Machinedrum)

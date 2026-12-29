@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 #include "mdtypes.h"
@@ -76,6 +77,7 @@ namespace md
 		// The slot of the eight global settings in use, TEMPO IN in the first of them (0 internal, 1 external) and the
 		// distance to the next one's.
 		uint32_t currentGlobal, globalTempoIn, globalStride;
+		uint32_t globalBaseChannel;	// MIDI BASE CHANNEL in the first of them, zero-based, above 15 for none
 		uint32_t currentTrack;	// the track the panel edits
 	};
 
@@ -273,6 +275,10 @@ namespace md
 		int currentGlobal(RamBridgeMemory& _mem) const;
 		bool readExternalTempo(RamBridgeMemory& _mem) const;
 		void writeExternalTempo(RamBridgeMemory& _mem, bool _external) const;
+		// MIDI BASE CHANNEL of the global settings in use, zero-based. Nothing if it is off: the machine then ignores
+		// notes, program changes and CCs. A write needs loadGlobal too.
+		std::optional<uint8_t> readBaseChannel(RamBridgeMemory& _mem) const;
+		void writeBaseChannel(RamBridgeMemory& _mem, uint8_t _channel) const;
 		std::vector<uint8_t> readPatternBytes(RamBridgeMemory& _mem, int _pattern) const;
 		void writePatternBytes(RamBridgeMemory& _mem, int _pattern, const std::vector<uint8_t>& _bytes);
 

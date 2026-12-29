@@ -84,6 +84,8 @@ namespace mdJucePlugin
 		// Above 15 means it has not been read yet.
 		uint8_t getMachineBaseChannel() const;
 		void applyPixelPerfectPanel();
+		// Asks to turn the machine's MIDI channel on if a control that needs it is used while it is off.
+		void offerMidiChannel();
 		void createSequencerView();
 		// Hands what the board's tracks show to the processor as it changes, and takes what a loaded project brings.
 		void serviceBoardTracks();
@@ -248,6 +250,8 @@ namespace mdJucePlugin
 		uint32_t m_skinLcdOff = 0;
 		std::unique_ptr<PixelPerfectPanel> m_pixelPerfectPanel;
 		std::unique_ptr<SequencerView> m_sequencerView;
+		bool m_midiChannelOffered = false;
+		double m_midiChannelAnswered = -1e9;
 		uint32_t m_boardTracksLoads = 0;
 		uint32_t m_boardTracksRevision = 0;
 		double m_boardCheckAt = 0;
