@@ -12,7 +12,7 @@ namespace md
 		// steps 33-64. Trigs and lock masks are big-endian 32-bit words, one per track. Lock values sit in 64 rows of
 		// 32 steps in each record: at +0x96 in the first, at +0x4c in the second. The working kit has the layout of a
 		// kit dump, header bytes included: name at +0x0a, 24 parameters per track at +0x1a, 32-bit machine ids at
-		// +0x1aa.
+		// +0x1aa, the levels in front of them.
 		// Accent, slide and swing: the pattern-wide masks at +0x80 (steps 33-64 at +0x40 in the second record), then
 		// the swing amount; accent amount, length, tempo multiplier and scale from +0x90. Each track's own masks, and
 		// the switches that say whether the pattern-wide ones play instead, are in 0xcc-byte entries at 0x16bdc0, with
@@ -37,12 +37,15 @@ namespace md
 			64, 0x1008ca, 0x460, 0x10000a, 0x100008,
 			0x1120ca, 0x112179, 0xb2,
 			0x11216c,
-			0x2818dd};
+			0x2818dd,
+			0x19a,
+			0x289ab4, 1};
 
 		// Monomachine OS 1.32b. A pattern is one 0x1978-byte record, identical to its decoded SysEx dump. Trigs are
 		// 13 blocks of six big-endian 64-bit words; lock masks are 8 bytes per track with parameter p at bit (p & 7)
 		// of byte (p >> 3); lock values are 62 rows of 64 steps at +0x557, with a row count at +0x556. The working kit
-		// is its decoded dump too: 72 parameters per track at +0x11, numbered as locks are, and machine ids at +0x1c1.
+		// is its decoded dump too: levels at +0x0b, 72 parameters per track at +0x11, numbered as locks are, and machine
+		// ids at +0x1c1.
 		// Slide and swing are trig blocks; the swing amount (percent - 50) is at +0x270 and double tempo at +0x425. The
 		// sequencer runs at the tempo in main RAM; a SysEx tempo change leaves the stored copy at 0x100002 behind.
 		const RamBridgeLayout g_monomachine{
@@ -64,7 +67,9 @@ namespace md
 			128, 0x10059c, 0x2ba, 0x100028, 0x100023,
 			0x11629f, 0x1162a5, 0x108,
 			0x1162a1,
-			0x100007};
+			0x100007,
+			0x0b,
+			0x266ec8, 0x2c2908};
 
 		// The MM plays the length of the pattern it has loaded from three copies of it, which its scale setup sets with
 		// the record's.
@@ -898,6 +903,7 @@ namespace md
 		{
 			auto& params = _out.params[static_cast<size_t>(t)];
 			params.fill(0xff);
+			_out.levels[static_cast<size_t>(t)] = 0xff;
 			_out.machines[static_cast<size_t>(t)] = 0;
 			if(t >= m_layout.tracks)
 				continue;
@@ -908,6 +914,7 @@ namespace md
 			_out.machines[static_cast<size_t>(t)] = static_cast<uint16_t>(machine);
 			for(uint32_t p = 0; p < m_layout.kitParamCount && p < params.size(); ++p)
 				params[p] = _mem.read8(kit + m_layout.kitParams + track * m_layout.kitParamStride + p);
+			_out.levels[static_cast<size_t>(t)] = _mem.read8(kit + m_layout.kitLevels + track);
 		}
 	}
 

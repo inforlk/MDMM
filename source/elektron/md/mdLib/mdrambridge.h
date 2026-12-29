@@ -79,6 +79,8 @@ namespace md
 		uint32_t currentGlobal, globalTempoIn, globalStride;
 		uint32_t globalBaseChannel;	// MIDI BASE CHANNEL in the first of them, zero-based, above 15 for none
 		uint32_t currentTrack;	// the track the panel edits
+		uint32_t kitLevels;	// a byte per track
+		uint32_t screen, mainScreen;	// 32 bits that turn to mainScreen when the boot screens end and keys count
 	};
 
 	// The trig masks beside the plain trigs. The MM has no accent.
@@ -134,6 +136,7 @@ namespace md
 		std::array<char, 17> name{};
 		std::array<uint16_t, 16> machines{};
 		std::array<std::array<uint8_t, 64>, 16> params{};	// by lock parameter number; 0xff where the kit has none
+		std::array<uint8_t, 16> levels{};	// the tracks' LEVEL; 0xff where there is no track
 	};
 
 	struct RamPatternView

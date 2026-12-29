@@ -18,6 +18,7 @@
 #include "mdPanelMidiController.h"
 #include "mdPanelMidiService.h"
 #include "mdPanelAffordances.h"
+#include "mdMixerView.h"
 #include "mdSequencerView.h"
 #include "mdLib/mdfrontpanel.h"
 #include "mdLib/mdsyseximport.h"
@@ -113,6 +114,8 @@ namespace mdJucePlugin
 		bool isSequencerViewAvailable() const;
 		bool isSequencerViewOpen() const;
 		void setSequencerViewOpen(bool _open);
+		bool isMixerViewOpen() const;
+		void setMixerViewOpen(bool _open);
 
 		bool isUserSysexTransferActive() const;
 		bool canCancelUserSysexTransfer() const;
@@ -129,6 +132,7 @@ namespace mdJucePlugin
 	private:
 		friend struct EditorIdentityTestAccess;
 		friend struct SequencerViewTestAccess;
+		friend struct MixerViewTestAccess;
 
 		void timerCallback(int _timerId) override;
 
@@ -250,6 +254,7 @@ namespace mdJucePlugin
 		uint32_t m_skinLcdOff = 0;
 		std::unique_ptr<PixelPerfectPanel> m_pixelPerfectPanel;
 		std::unique_ptr<SequencerView> m_sequencerView;
+		std::unique_ptr<MixerView> m_mixerView;	// after the board, which it reads the machine through
 		bool m_midiChannelOffered = false;
 		double m_midiChannelAnswered = -1e9;
 		uint32_t m_boardTracksLoads = 0;

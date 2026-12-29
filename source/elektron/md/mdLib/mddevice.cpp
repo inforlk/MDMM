@@ -561,6 +561,7 @@ namespace md
 		_prepared.m_hardware->setFrontPanelPublisher(m_frontPanelPublisher);
 		m_hardware.swap(_prepared.m_hardware);
 		++m_hardwareEpoch;
+		m_bootPlay.restart();
 		m_sysexRecorder.interrupt();
 		m_sysexDumpExport.cancel();
 		_prepared.m_committed = true;
@@ -821,8 +822,13 @@ namespace md
 			// Apply queued RAM edits between machine slices, never while the firmware runs. Edits wait while the
 			// firmware boots or a project state restore is pending, and are refused on any image but the mapped one.
 			MicrocontrollerRamBridgeMemory memory(m_hardware->getUC());
-			m_ramBridge->service(memory, m_hardware->firmwareFingerprint(),
-				m_hardware->isFirmwareMidiReady() && !m_hardware->isProjectStateRestorePending());
+			const bool booted = m_hardware->isFirmwareMidiReady() && !m_hardware->isProjectStateRestorePending();
+			m_ramBridge->service(memory, m_hardware->firmwareFingerprint(), booted);
+			m_bootPlay.advance(memory, m_hardware->firmwareFingerprint(), booted, static_cast<uint32_t>(_samples),
+				[this](const uint8_t _command, const uint8_t _argument)
+				{
+					(void)m_hardware->trySendPanelEvent(_command, _argument);
+				});
 		}
 		m_hardware->processAudio(_inputs, _outputs,
 			static_cast<uint32_t>(_samples), getExtraLatencySamples());

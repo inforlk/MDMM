@@ -11,6 +11,7 @@ set(SOURCES
 	mdautomation.cpp mdautomation.h
 	mdautomationsync.cpp mdautomationsync.h
 	mdblocklink.cpp mdblocklink.h
+	mdbootplay.h
 	mmblocklink.cpp mmblocklink.h
 	mdcpurun.c mdcpurun.h
 	mddevice.cpp mddevice.h

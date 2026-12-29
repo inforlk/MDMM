@@ -40,6 +40,9 @@ set(SOURCES
 	mdPanelDefaults.cpp mdPanelDefaults.h
 	mdPatternMidi.cpp mdPatternMidi.h
 	mdSequencerModel.cpp mdSequencerModel.h
+	mdBoardButton.cpp mdBoardButton.h
+	mdBoardStyle.h
+	mdMixerView.cpp mdMixerView.h
 	mdSequencerView.cpp mdSequencerView.h
 	mdPluginProcessor.cpp mdPluginProcessor.h
 	mdStandalonePlusDrivePersistence.cpp mdStandalonePlusDrivePersistence.h
@@ -320,6 +323,22 @@ if(BUILD_TESTING)
 		set_property(TARGET ${product}SequencerViewFirmwareTest PROPERTY FOLDER "Elektron/test")
 	endforeach()
 
+	# The mixer, likewise.
+	foreach(product md mm)
+		add_executable(${product}MixerViewFirmwareTest mdMixerViewFirmwareTest.cpp)
+		if(product STREQUAL "mm")
+			target_compile_definitions(mmMixerViewFirmwareTest PRIVATE MD_SEQUENCER_TEST_MM=1)
+		endif()
+		target_include_directories(${product}MixerViewFirmwareTest PRIVATE
+			"${CMAKE_SOURCE_DIR}/source" "${CMAKE_SOURCE_DIR}/source/elektron/md")
+		target_link_libraries(${product}MixerViewFirmwareTest PRIVATE ${product}JucePlugin
+			jucePluginEditorLib juceRmlUi juceUiLib juce_plugin_modules mdLib)
+		add_test(NAME ${product}MixerViewFirmwareTest COMMAND ${product}MixerViewFirmwareTest)
+		set_tests_properties(${product}MixerViewFirmwareTest PROPERTIES
+			LABELS "Integration;FirmwareTest;RAM;PointerInput" SKIP_RETURN_CODE 77 TIMEOUT 600)
+		set_property(TARGET ${product}MixerViewFirmwareTest PROPERTY FOLDER "Elektron/test")
+	endforeach()
+
 	add_executable(mmLcdEditorPointerTest mdLcdEditorPointerTest.cpp)
 	target_compile_definitions(mmLcdEditorPointerTest PRIVATE MD_LCD_POINTER_TEST_MM=1)
 	target_include_directories(mmLcdEditorPointerTest PRIVATE
@@ -570,6 +589,21 @@ if(BUILD_TESTING)
 		SKIP_RETURN_CODE 77
 		TIMEOUT 600)
 	set_property(TARGET mdTempoSyncTest PROPERTY FOLDER "Elektron/test")
+
+	add_executable(mdBootPlayFirmwareTest mdBootPlayFirmwareTest.cpp)
+	target_link_libraries(mdBootPlayFirmwareTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdBootPlayFirmwareTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdBootPlayFirmwareTest PRIVATE
+		JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdBootPlayFirmwareTest COMMAND mdBootPlayFirmwareTest)
+	set_tests_properties(mdBootPlayFirmwareTest PROPERTIES
+		LABELS "Integration;FirmwareTest"
+		SKIP_RETURN_CODE 77
+		TIMEOUT 600)
+	set_property(TARGET mdBootPlayFirmwareTest PROPERTY FOLDER "Elektron/test")
 
 	add_executable(mdPatternMidiFirmwareTest mdPatternMidiFirmwareTest.cpp mdPatternMidi.cpp)
 	target_link_libraries(mdPatternMidiFirmwareTest PRIVATE

@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "mdbootplay.h"
 #include "mdhardware.h"
 #include "mdrambridge.h"
 #include "mdsyseximport.h"
@@ -204,7 +205,7 @@ namespace md
 		// replacement is prepared. It is intentionally ephemeral across the reboot.
 		bool sendPanelEvent(uint8_t _command, uint8_t _argument)
 		{
-			return m_hardware->trySendPanelEvent(_command, _argument);
+			return m_hardware->trySendPanelEvent(_command, m_bootPlay.filter(_command, _argument));
 		}
 		PanelInputQueueStatus getPanelInputStatus() const
 		{
@@ -307,5 +308,6 @@ namespace md
 		bool m_sysexPendingCancelled = false;
 		uint64_t m_deferredStateGeneration = 0;
 		std::shared_ptr<RamBridge> m_ramBridge = std::make_shared<RamBridge>(m_model);
+		BootPlay m_bootPlay{m_model};
 	};
 }

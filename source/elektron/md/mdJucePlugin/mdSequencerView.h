@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "mdBoardButton.h"
 #include "mdSequencerModel.h"
 
 #include "mdLib/mdpanel.h"
@@ -73,6 +74,14 @@ namespace mdJucePlugin
 		// closed it only shows the panel's button to it, once the bridge runs.
 		void tick(const std::shared_ptr<md::RamBridge>& _bridge, double _nowMilliseconds);
 
+		// The mixer shows the same kit, mutes and solos: while it is up, this reads the machine with the board closed
+		// too and tells it of each change. An empty function ends that.
+		using Followed = std::function<void()>;
+		void follow(Followed _followed);
+		const SequencerModel& model() const { return m_model; }
+		void clickMute(int _track);
+		void clickSolo(int _track, bool _add);
+
 		// Which tracks are open and what each shows, for the plugin's state.
 		std::string saveTracks() const { return m_model.saveTracks(); }
 		void loadTracks(const std::string& _text);
@@ -92,8 +101,6 @@ namespace mdJucePlugin
 		void paintNotes(juce::Graphics& _g) const;
 		void paintSliders(juce::Graphics& _g) const;
 		void paintSlider(juce::Graphics& _g, const SequencerModel::Rect& _r, int _track, int _param, bool _hot) const;
-		void paintOpenButton(juce::Graphics& _g) const;
-		void showOpenButton(bool _show);
 		void createMidiButton();
 		void paintMidiButton(juce::Graphics& _g) const;
 		std::string writeMidiFile() const;	// the shown pattern or its selected trigs; the path, empty if there is none
@@ -152,18 +159,16 @@ namespace mdJucePlugin
 		int m_valueSent = 0;
 		Rml::Element* m_board = nullptr;
 		juceRmlUi::ElemCanvas* m_canvas = nullptr;
-		Rml::Element* m_openButton = nullptr;	// on the panel
-		juceRmlUi::ElemCanvas* m_openCanvas = nullptr;
+		std::unique_ptr<BoardButton> m_openButton;	// on the panel
 		Rml::Element* m_midiButton = nullptr;	// on the board: an element of its own, as RmlUi drags elements
 		juceRmlUi::ElemCanvas* m_midiCanvas = nullptr;
 		std::unique_ptr<MidiDragSource> m_midiDrag;
 		bool m_midiHot = false;
 		bool m_midiShown = true;
-		bool m_openShown = false;
-		bool m_openHot = false;
 		std::weak_ptr<md::RamBridge> m_bridge;
 		md::RamPatternView m_latest;
 		bool m_open = false;
+		Followed m_followed;
 		uint32_t m_lastBlock = 0;
 		uint8_t m_lastClock = 0;
 		double m_lastClockChange = -1e9;
