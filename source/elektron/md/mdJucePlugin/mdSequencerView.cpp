@@ -252,7 +252,7 @@ namespace mdJucePlugin
 
 		// The way back from the panel, between MIDI THRU and DC IN.
 		m_openButton = std::make_unique<BoardButton>(m_body, "sequencerBoardButton", "Pattern",
-			_model == md::MachineModel::Machinedrum ? 871.0f : 843.0f, [this]
+			_model == md::MachineModel::Machinedrum ? 871.0f : 843.0f, 60.0f, [this]
 		{
 			if(m_openBoard)
 				m_openBoard();

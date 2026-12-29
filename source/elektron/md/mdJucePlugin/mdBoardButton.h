@@ -25,11 +25,10 @@ namespace mdJucePlugin
 	class BoardButton
 	{
 	public:
-		static constexpr float g_width = 60.0f;
 		static constexpr float g_height = 22.0f;
 
-		// _x: its left edge in dp.
-		BoardButton(Rml::Element& _body, const std::string& _id, std::string _label, float _x,
+		// _x and _width in dp.
+		BoardButton(Rml::Element& _body, const std::string& _id, std::string _label, float _x, float _width,
 			std::function<void()> _press);
 
 		void show(bool _show);
@@ -39,6 +38,7 @@ namespace mdJucePlugin
 		void paint(juce::Graphics& _g) const;
 
 		const std::string m_label;
+		const float m_width;
 		const std::function<void()> m_press;
 		Rml::Element* m_element = nullptr;
 		juceRmlUi::ElemCanvas* m_canvas = nullptr;

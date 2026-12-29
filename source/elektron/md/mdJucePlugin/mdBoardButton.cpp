@@ -12,8 +12,9 @@ namespace mdJucePlugin
 	using namespace board;
 
 	BoardButton::BoardButton(Rml::Element& _body, const std::string& _id, std::string _label, const float _x,
-		std::function<void()> _press)
+		const float _width, std::function<void()> _press)
 		: m_label(std::move(_label))
+		, m_width(_width)
 		, m_press(std::move(_press))
 	{
 		auto button = _body.GetOwnerDocument()->CreateElement("div");
@@ -21,7 +22,7 @@ namespace mdJucePlugin
 		button->SetProperty(Rml::PropertyId::Position, Rml::Style::Position::Absolute);
 		button->SetProperty(Rml::PropertyId::Left, Rml::Property(_x, Rml::Unit::DP));
 		button->SetProperty(Rml::PropertyId::Top, Rml::Property(7.0f, Rml::Unit::DP));
-		button->SetProperty(Rml::PropertyId::Width, Rml::Property(g_width, Rml::Unit::DP));
+		button->SetProperty(Rml::PropertyId::Width, Rml::Property(_width, Rml::Unit::DP));
 		button->SetProperty(Rml::PropertyId::Height, Rml::Property(g_height, Rml::Unit::DP));
 		button->SetProperty(Rml::PropertyId::ZIndex, Rml::Property(99.0f, Rml::Unit::NUMBER));
 		button->SetProperty(Rml::PropertyId::Display, Rml::Style::Display::None);
@@ -67,8 +68,8 @@ namespace mdJucePlugin
 		if(size.x <= 0)
 			return;
 		juce::Graphics::ScopedSaveState state(_g);
-		_g.addTransform(juce::AffineTransform::scale(size.x / g_width));
-		const juce::Rectangle<float> r(0.0f, 0.0f, g_width, g_height);
+		_g.addTransform(juce::AffineTransform::scale(size.x / m_width));
+		const juce::Rectangle<float> r(0.0f, 0.0f, m_width, g_height);
 		_g.setColour(rgb(m_hot ? g_tabOn : g_button));
 		_g.fillRoundedRectangle(r, 4.0f);
 		text(_g, m_label, r, 12.5f, rgb(g_bright), juce::Justification::centred);
