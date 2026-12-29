@@ -137,6 +137,14 @@ bit-identical output. Windows, 48 kHz, blocks of 256 samples, i7-12700K, share o
 | Machinedrum | about 29 % | about 24 % | 15 % less |
 | Monomachine | about 44 % | about 37 % | 14 % less |
 
+Version 1.0.4 uses the same CPU while playing, and no longer has the peak while the plug-in loads.
+Slowest audio block of the first 4 seconds, same PC and settings, where a block lasts 5.3 ms:
+
+| Machine | 1.0.3 | 1.0.4 |
+|---|---|---|
+| Machinedrum | about 12 ms | 4 to 5 ms |
+| Monomachine | about 18 ms | 4 to 5 ms |
+
 PGO builds need your own firmware for
 training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
