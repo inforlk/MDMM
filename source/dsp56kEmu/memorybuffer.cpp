@@ -163,6 +163,30 @@ namespace dsp56k
 		backingByteOffset += externalAreaSize * sizeof(TWord);
 
 		auto actualDspAddress = _externalMemAddress + externalAreaSize;
+
+		// An address above a memory of a power of two shows the memory again, that is how the memory is defined, see
+		// Jitmem::readDspMemory(). If all of the range is mapped that way, a read does not have to wrap its address
+		const auto wrapped = (usedAreaSize & (usedAreaSize - 1)) == 0 && _mirrors.empty();
+
+		while(wrapped && actualDspAddress < totalDspAreaSize)
+		{
+			size_t internalByteOffset = 0;
+
+			for(auto* base : {m_x, m_y, m_p})
+			{
+				auto* host = base + actualDspAddress;
+
+				if(!mapUnique(internalByteOffset, host, 0, _externalMemAddress))
+					return;
+				if(!m_mmu.mapRegion(externalByteOffset, externalAreaSize * sizeof(TWord), host + _externalMemAddress))
+					return;
+
+				internalByteOffset += _externalMemAddress * sizeof(TWord);
+			}
+
+			actualDspAddress += usedAreaSize;
+		}
+
 		while(actualDspAddress < totalDspAreaSize)
 		{
 			auto size = std::min(totalDspAreaSize - actualDspAddress, invalidDspMemoryBlockSize);
@@ -211,6 +235,7 @@ namespace dsp56k
 			)
 		{
 			LOG("MMU based DSP memory setup successful");
+			m_isWrapped = wrapped;
 			m_isValid = true;
 		}
 		else

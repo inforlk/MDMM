@@ -157,6 +157,8 @@ namespace dsp56k
 		}
 
 		bool hasMmuSupport() const { return m_mmuBuffer != nullptr; }
+		// every 24 bit address is mapped, those above the memory to the memory again
+		bool isWrappedByMmu() const { return m_mmuBuffer && m_mmuBuffer->isWrapped() && size(MemArea_P) == size(MemArea_X); }
 
 		// calls _func for _addr and for every other address that shows the same memory word through a mirror
 		template<typename TFunc> void forEachAlias(const TWord _addr, TFunc&& _func) const

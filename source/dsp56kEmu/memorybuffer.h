@@ -24,6 +24,7 @@ namespace dsp56k
 		~MemoryBuffer() {}
 
 		bool isValid() const { return false; }
+		bool isWrapped() const { return false; }
 
 		TWord* ptrX() const { return nullptr; }
 		TWord* ptrY() const { return nullptr; }
@@ -38,6 +39,9 @@ namespace dsp56k
 
 		bool isValid() const { return m_isValid; }
 
+		// All of the DSP address range is mapped, and what is above the memory shows the memory again
+		bool isWrapped() const { return m_isWrapped; }
+
 		TWord* ptrX() const { return m_x; }
 		TWord* ptrY() const { return m_y; }
 		TWord* ptrP() const { return m_p; }
@@ -50,6 +54,7 @@ namespace dsp56k
 		TWord* m_p = nullptr;
 
 		bool m_isValid = false;
+		bool m_isWrapped = false;
 	};
 #endif
 }

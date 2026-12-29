@@ -321,7 +321,11 @@ namespace dsp56k
 
 		auto p = getMemAreaPtr(_dst, _area, _offset, std::move(_ref));
 
-		if(asmjit::Support::isPowerOf2(m_block.dsp().memory().size(_area)))
+		if(m_block.dsp().memory().isWrappedByMmu())
+		{
+			// the host MMU does what follows
+		}
+		else if(asmjit::Support::isPowerOf2(m_block.dsp().memory().size(_area)))
 		{
 			// Mirroring is part of the logical power-of-two memory semantics, not a
 			// fallback-allocation detail. Apply it when the host MMU mapping is active
@@ -353,7 +357,11 @@ namespace dsp56k
 
 		const SkipLabel skip(m_block.asm_());
 
-		if (asmjit::Support::isPowerOf2(m_block.dsp().memory().sizeXY()))
+		if (m_block.dsp().memory().isWrappedByMmu())
+		{
+			// the host MMU does what follows
+		}
+		else if (asmjit::Support::isPowerOf2(m_block.dsp().memory().sizeXY()))
 		{
 			// Match scalar reads on both MMU-backed and fallback memory.
 			m_block.asm_().and_(r32(_offset), asmjit::Imm(asmjit::Imm(m_block.dsp().memory().sizeXY() - 1)));
