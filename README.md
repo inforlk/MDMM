@@ -4,8 +4,7 @@ A modified version of [gearmulator-md-mm](https://github.com/joelanders/gearmula
 by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself a fork
 of [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects. The emulation
 is their work. This fork adds **dark panels**, a **startup memory**, a **kit library**,
-**patterns you drag out as MIDI**, **knobs you can automate**, the **CLAP** format and **lower CPU use** at sample rates
-other than 44.1 kHz.
+**patterns you drag out as MIDI**, **knobs you can automate**, the **CLAP** format and **lower CPU use**.
 
 There are two plug-ins. Your DAW shows them as **MDMM-Metcha Machinedrum** and
 **MDMM-Metcha Monomachine**.
@@ -33,26 +32,27 @@ Each one has a **light** and a **dark** panel. Switch between them with a right-
 
 ## What this fork changes
 
-Version 1.0.2, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
+Version 1.0.3, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
 works on both machines, except where it says otherwise.
 
 | Change | What it does |
 |---|---|
 | Dark panels | A black and grey panel for each machine, with menus and settings to match. |
-| Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. |
+| Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. Also in the standalone app. |
 | Kit library | Save kits under a name and load them in any project. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
 | Automatable knobs | Turn a knob on the panel and your DAW sees it move, under its real name, such as "BD Decay". |
 | More on the display | Move the level and the tempo with the mouse. Double-click a control for its default value. |
 | Knobs back to default | Double-click a panel knob, A to H or LEVEL. |
-| Computer keys | The arrows, Enter and Escape work the panel. |
+| Computer keys | The arrows, Enter and Escape work the panel. Hold an arrow to keep moving, as with the mouse. |
 | Pattern board sliders | They move sideways or up and down, with Ctrl for precise movement. |
+| MIDI channel check | If the machine's own MIDI channel is off, mute, solo and the sound sliders of the pattern board offer to turn it on. |
 | Tempo sync | Choose Internal or External (DAW) in the right-click menu. |
 | Machinedrum LFO window | It takes the mouse on every track. |
 | Saving without a gap | The sound no longer stops while the DAW saves the project. |
 | Smaller CPU peaks | Shorter pauses when the plug-in starts and on the first notes. |
 | CLAP | Built next to the VST3 and the standalone app. |
-| Less CPU | Cheaper resampling when the DAW does not run at 44.1 kHz. |
+| Less CPU | Faster emulation of the sound processor, and cheaper resampling when the DAW does not run at 44.1 kHz. |
 | Smaller menus | The right-click menu and the settings window take less room. |
 | Windows build fix | Turns ASIO off when the downloaded ASIO SDK is one that JUCE cannot compile, instead of failing the build. |
 
@@ -99,12 +99,17 @@ its tracks with. Version 1.0.0 used other notes, so drag clips made with it agai
 plug-in window has the focus, and your DAW does not get them then. Switch them off in **Settings >
 Computer Keyboard**.
 
+**Mute, solo and sliders of the pattern board.** They reach the machine over its own MIDI channel. If
+it is off, the plug-in asks whether to turn it on. Answer **Yes**, wait a few seconds and click mute or
+solo again. It changes the base channel in the machine's current global settings, and nothing else.
+
 **Tempo sync.** In **Tempo sync**, **External (DAW)** makes the machine follow your DAW's tempo
 while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 
 ## CPU use
 
-Machinedrum, share of one CPU core, median of 5 runs on Linux (GCC, no PGO):
+The resampler, measured in version 1.0.0. Machinedrum, share of one CPU core, median of 5 runs on
+Linux (GCC, no PGO):
 
 | DAW sample rate | Original | This fork |
 |---|---|---|
@@ -114,14 +119,21 @@ Machinedrum, share of one CPU core, median of 5 runs on Linux (GCC, no PGO):
 At 44.1 kHz the machine runs at its native rate and the output is bit-identical. At 48 kHz the
 largest difference in the output was 4.2e-7 (about -127 dB).
 
-On Windows, the profile-guided (PGO) build of 1.0.2 used about 8 % less CPU time on the Machinedrum and
-about 10 % less on the Monomachine than the normal build of the same code, with bit-identical output.
-Median of 3 runs of the VST3 at 48 kHz on an i7-12700K. PGO builds need your own firmware for
+Version 1.0.3 also runs the emulation itself with less work. Playing a pattern on the Machinedrum and
+notes on the Monomachine, its profile-guided (PGO) build used less CPU than the one of 1.0.2, with
+bit-identical output. Windows, 48 kHz, blocks of 256 samples, i7-12700K, share of one core:
+
+| Machine | 1.0.2 | 1.0.3 | CPU time |
+|---|---|---|---|
+| Machinedrum | about 29 % | about 24 % | 15 % less |
+| Monomachine | about 44 % | about 37 % | 14 % less |
+
+PGO builds need your own firmware for
 training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
 ## Installing
 
-Download [version 1.0.2](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.2) for Windows x64.
+Download [version 1.0.3](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.3) for Windows x64.
 There are two files: the **PGO** one uses less CPU and sounds the same, so it is the recommended one.
 Close your DAW, copy the files here and scan for plug-ins again:
 
