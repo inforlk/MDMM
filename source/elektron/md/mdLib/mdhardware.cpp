@@ -1366,6 +1366,9 @@ namespace md
 		// Once the firmware is ready, a computer that cannot keep up gets less and less time to do so.
 		if(ready)
 			pace.allowance -= std::min(pace.allowance, std::max(1u, _frames / 8));
+		// Delayed blocks read a disconnected input: silence that is no underflow.
+		const auto input = m_hostAudioInputSource;
+		m_hostAudioInputSource.fill(nullptr);
 		m_schedHostAudioActive = true;
 		while(pace.count)
 		{
@@ -1377,7 +1380,10 @@ namespace md
 				m_midiOutputNativeOrigin.store(static_cast<uint64_t>(m_schedFramesTotal), std::memory_order_relaxed);
 				// Without a delay this is the block the host has input for now; input for the others is gone.
 				if(pacing && pace.count == 1)
+				{
+					m_hostAudioInputSource = input;
 					queueHostAudioInput(frames);
+				}
 				beginAdvance(frames);
 			}
 			pace.mayStop = pacing && pace.allowance && pace.waitingFrames <= pace.allowance;
@@ -1402,6 +1408,7 @@ namespace md
 			--pace.count;
 		}
 		m_schedHostAudioActive = false;
+		m_hostAudioInputSource = input;
 		return pacing;
 	}
 
