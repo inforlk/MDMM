@@ -27,17 +27,21 @@ namespace
 	public:
 		explicit Machine(const md::MachineModel _model) : harness(_model) {}
 
-		void seconds(const double _seconds)
+		bool seconds(const double _seconds)
 		{
 			harness.process(static_cast<int>(_seconds * 48000 / BlockSize));
-			harness.processor.serviceFactoryInitialization();
+			return harness.processor.serviceFactoryInitialization();
 		}
 
 		void boot()
 		{
 			harness.prepare();
+			// a machine without its factory data formats its flash first and starts again
 			for(int second = 0; second < 20; ++second)
-				seconds(1);
+			{
+				if(seconds(1))
+					second = 0;
+			}
 			require(harness.synchronize(), "firmware synchronization timed out");
 		}
 
@@ -115,7 +119,6 @@ namespace
 		lcd::State state(const std::string& _where)
 		{
 			const auto result = lcd::classify(panel(), harness.model);
-			if(!result){auto p=panel();printf("#dbg %02x %02x\n",p.getLedBankRaw(uint8_t(0x22)),p.getLedBankRaw(uint8_t(0x23)));for(int y=0;y<64;++y){printf("#");for(int x=0;x<128;++x)putchar(p.getLcdPixel(x,y)?'X':'.');puts("");}fflush(stdout);}
 			require(result.has_value(), _where + ": the LCD offers no controls");
 			return *result;
 		}
