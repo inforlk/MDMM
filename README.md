@@ -1,4 +1,4 @@
-# MDMM: Machinedrum and Monomachine plug-ins
+# MDMM: Machinedrum & Monomachine plug-ins
 
 MDMM is based on [gearmulator-md-mm](https://github.com/joelanders/gearmulator-md-mm)
 by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself based
