@@ -424,18 +424,38 @@ void PluginEditorState::openMenu(const Rml::Event& _event)
 	if(getEditor()->openContextMenuForParameter(_event))
 		return;
 
-	const auto& config = m_processor.getConfig();
-    const auto scale = juce::roundToInt(config.getDoubleValue("scale", 100));
-
 	juceRmlUi::Menu menu;
+	createMenu(menu);
+	menu.runModal(_event, 16);
+}
+
+void PluginEditorState::addScaleMenu(juceRmlUi::Menu& _menu)
+{
+	const auto scale = juce::roundToInt(m_processor.getConfig().getDoubleValue("scale", 100));
 
 	juceRmlUi::Menu scaleMenu;
 	for (const auto s : g_guiScales)
 		scaleMenu.addEntry(std::to_string(s) + "%", scale == s, [this, s] { setGuiScale(s); });
 
-	menu.addSubMenu("GUI Scale", std::move(scaleMenu));
+	_menu.addSubMenu("GUI Scale", std::move(scaleMenu));
+}
 
-	menu.addSeparator();
+void PluginEditorState::addSettingsEntry(juceRmlUi::Menu& _menu)
+{
+	_menu.addEntry("Settings...", [this]
+	{
+		juce::MessageManager::callAsync([this]
+		{
+			getEditor()->showSettings(true);
+		});
+	});
+}
+
+void PluginEditorState::createMenu(juceRmlUi::Menu& _menu)
+{
+	addScaleMenu(_menu);
+
+	_menu.addSeparator();
 
 	auto& regions = m_processor.getController().getParameterDescriptions().getRegions();
 
@@ -478,16 +498,16 @@ void PluginEditorState::openMenu(const Rml::Event& _event)
 			});
 		}
 
-		menu.addSubMenu("Lock Regions", std::move(lockRegions));
+		_menu.addSubMenu("Lock Regions", std::move(lockRegions));
 	}
 
-	initContextMenu(menu);
+	initContextMenu(_menu);
 
 	if(auto* editor = dynamic_cast<Editor*>(getEditor()))
 	{
 		if(auto* pm = editor->getPatchManager())
 		{
-			menu.addSeparator();
+			_menu.addSeparator();
 
 #ifdef JUCE_MAC
 			const std::string ctrlName = "Cmd";
@@ -495,7 +515,7 @@ void PluginEditorState::openMenu(const Rml::Event& _event)
 			const std::string ctrlName = "Ctrl";
 #endif
 			{
-				menu.addEntry("Copy current Patch to Clipboard (" + ctrlName + "+C)", [editor]
+				_menu.addEntry("Copy current Patch to Clipboard (" + ctrlName + "+C)", [editor]
 				{
 					editor->copyCurrentPatchToClipboard();
 				});
@@ -505,7 +525,7 @@ void PluginEditorState::openMenu(const Rml::Event& _event)
 				auto patches = pm->getPatchesFromClipboard();
 				if(!patches.empty())
 				{
-					menu.addEntry("Replace current Patch from Clipboard (" + ctrlName + "+V)", [editor]
+					_menu.addEntry("Replace current Patch from Clipboard (" + ctrlName + "+V)", [editor]
 					{
 						editor->replaceCurrentPatchFromClipboard();
 					});
@@ -514,17 +534,9 @@ void PluginEditorState::openMenu(const Rml::Event& _event)
 		}
 	}
 
-	menu.addSeparator();
+	_menu.addSeparator();
 
-	menu.addEntry("Settings...", [this]
-	{
-		juce::MessageManager::callAsync([this]
-		{
-			getEditor()->showSettings(true);
-		});
-	});
-
-	menu.runModal(_event, 16);
+	addSettingsEntry(_menu);
 }
 
 Skin PluginEditorState::readSkinFromConfig() const

@@ -1,7 +1,7 @@
 # Machinedrum / Monomachine SysEx files
 
 To send a user-data SysEx file to the emulated Machinedrum or Monomachine,
-right-click anywhere on the instrument UI and choose **Send SysEx File...**.
+right-click anywhere on the instrument UI and choose **SysEx**, **Send SysEx File...**.
 The context-menu item shows transfer progress when the menu is reopened and
 becomes **Cancel SysEx Transfer...** while a transfer is active. Cancellation
 terminates any partial SysEx message before releasing the emulated MIDI wire.

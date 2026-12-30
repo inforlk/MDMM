@@ -308,8 +308,8 @@ namespace mdJucePlugin
 		void settleMutes();	// the machine did not take them: take its own
 		std::string kitName() const;
 		std::string label(int _track, int _param) const;
-		bool bipolar(int _param) const;	// shown from -64 to 63, with 64 as zero
-		std::string valueText(int _param, int _value) const;
+		bool bipolar(int _param) const { return bipolar(m_model, _param); }	// shown from -64 to 63, with 64 as zero
+		std::string valueText(int _param, int _value) const { return valueText(m_model, _param, _value); }
 		std::string rangeText(int _param, int _lo, int _hi) const;
 		uint32_t trackColour(int _track) const;	// 0xrrggbb, by machine family
 		std::vector<Group> groups() const;
@@ -546,6 +546,8 @@ namespace mdJucePlugin
 		md::RamEdit lengthEdit(int _length) const;	// for the pattern shown, kept to what the machine takes
 
 		static std::string paramName(md::MachineModel _model, int _param);
+		static bool bipolar(md::MachineModel _model, int _param);
+		static std::string valueText(md::MachineModel _model, int _param, int _value);
 		static std::string patternName(int _pattern);
 
 	private:

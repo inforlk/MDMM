@@ -109,6 +109,8 @@ namespace mdJucePlugin
 		constexpr int g_panelTimerId = 2;
 		constexpr int g_presentationTimerIntervalMilliseconds = 16;
 		constexpr int g_panelTimerIntervalMilliseconds = 33;
+		constexpr double g_valueTipMilliseconds = 1000.0;	// after the last turn
+		constexpr double g_valueTipReadMilliseconds = 30.0;	// a read takes the device lock
 		constexpr size_t g_ledTransitionBatchSize = 256;
 
 		constexpr const char* g_encoderIds[] = {"encA", "encB", "encC", "encD", "encE", "encF", "encG", "encH"};
@@ -311,6 +313,7 @@ namespace mdJucePlugin
 
 		createLcd();
 		createButtons();
+		m_valueTip = std::make_unique<ValueTip>(*getDocument());
 		createEncoders();
 		createMasterVolume();
 		applyPanelSpeeds();
@@ -640,25 +643,104 @@ namespace mdJucePlugin
 		(void)dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).resetLcdControl(_state, m_frontPanelSnapshot, _target);
 	}
 
-	void Editor::resetKnob(const md::PanelEncoder _encoder)
+	std::optional<Editor::KnobTarget> Editor::knobTarget(const md::PanelEncoder _encoder) const
 	{
 		using namespace lcdInteraction;
 		// Whatever the LCD shows, also with its own mouse control switched off.
 		auto state = classify(m_frontPanelSnapshot, getModel());
 		if(!state)
-			return;
+			return {};
 		const auto tempo = state->layout == LayoutKind::Tempo;
 		const auto tempoKnob = getModel() == md::MachineModel::Monomachine ? md::PanelEncoder::Level
 			: md::PanelEncoder::SoundSelection;
 		if(tempo && _encoder == tempoKnob)
-			resetPanelControl(*state, g_tempoTarget);
-		else if(_encoder == md::PanelEncoder::Level && !tempo)
+			return KnobTarget{*state, g_tempoTarget};
+		if(_encoder == md::PanelEncoder::Level && !tempo)
 		{
 			state->activeEncoderMask |= 1u << g_levelTarget;	// the knob works on pages that do not show the level
-			resetPanelControl(*state, g_levelTarget);
+			return KnobTarget{*state, g_levelTarget};
 		}
-		else if(_encoder <= md::PanelEncoder::DataEntryH)
-			resetPanelControl(*state, static_cast<unsigned>(_encoder));
+		if(_encoder <= md::PanelEncoder::DataEntryH)
+			return KnobTarget{*state, static_cast<unsigned>(_encoder)};
+		return {};
+	}
+
+	void Editor::resetKnob(const md::PanelEncoder _encoder)
+	{
+		if(const auto target = knobTarget(_encoder))
+			resetPanelControl(target->state, target->target);
+	}
+
+	juceRmlUi::ElemKnob* Editor::knobElement(const md::PanelEncoder _encoder) const
+	{
+		if(_encoder == md::PanelEncoder::Level)
+			return m_levelEncoder;
+		if(_encoder == md::PanelEncoder::SoundSelection)
+			return m_soundEncoder;
+		const auto index = static_cast<size_t>(_encoder);
+		return index < m_encoders.size() ? m_encoders[index] : nullptr;
+	}
+
+	std::optional<AudioPluginAudioProcessor::ControlValue> Editor::readKnob(const md::PanelEncoder _encoder)
+	{
+		// With a key held the machine means something else, such as the held trig's lock.
+		if(!m_encoderPress.active())
+			for(uint8_t row = 0x20; row <= 0x26; ++row)
+				if(m_panelRows.combined(row).mask != 0)
+					return {};
+		const auto target = m_frontPanelSnapshotValid ? knobTarget(_encoder) : std::nullopt;
+		if(!target)
+			return {};
+		return dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).readLcdControl(target->state,
+			m_frontPanelSnapshot, target->target);
+	}
+
+	void Editor::showKnobValue(const md::PanelEncoder _encoder)
+	{
+		const auto now = juce::Time::getMillisecondCounterHiRes();
+		if(m_tipEncoder != _encoder || now >= m_tipUntil)
+		{
+			m_valueTip->hide();
+			m_tipEncoder = _encoder;
+			m_tipFirst = readKnob(_encoder);
+			m_tipMoved = false;
+			m_tipReadAt = now + g_valueTipReadMilliseconds;
+		}
+		m_tipUntil = now + g_valueTipMilliseconds;
+	}
+
+	void Editor::updateKnobValue(const double _nowMilliseconds)
+	{
+		if(m_tipUntil == 0)
+			return;
+		if(_nowMilliseconds >= m_tipUntil)
+		{
+			m_valueTip->hide();
+			m_tipEncoder.reset();
+			m_tipUntil = 0;
+			return;
+		}
+		if(!m_tipEncoder || _nowMilliseconds < m_tipReadAt)
+			return;
+		m_tipReadAt = _nowMilliseconds + g_valueTipReadMilliseconds;
+		const auto value = readKnob(*m_tipEncoder);
+		auto* const knob = knobElement(*m_tipEncoder);
+		if(!value || !knob)
+		{
+			m_valueTip->hide();
+			return;
+		}
+		if(!m_tipFirst || m_tipFirst->parameter != value->parameter || m_tipFirst->track != value->track)
+		{
+			m_tipFirst = value;
+			m_tipMoved = false;
+		}
+		// The machine may put the turn elsewhere, such as in a lock while it records: then the kit's value stays.
+		m_tipMoved |= m_tipFirst->value != value->value;
+		if(m_tipMoved || value->atEnd)
+			m_valueTip->show(*knob, value->name, value->text);
+		else
+			m_valueTip->hide();
 	}
 
 	void Editor::turnLcdTarget(const unsigned _target, const int _steps, const bool _fine)
@@ -2802,8 +2884,11 @@ namespace mdJucePlugin
 		juceRmlUi::EventListener::Add(m_masterVolume, Rml::EventId::Change,
 			[this](Rml::Event&)
 			{
-				getProcessor().setOutputGain(std::clamp(
-					juceRmlUi::ElemValue::getValue(m_masterVolume), 0.0f, 1.0f));
+				const auto gain = std::clamp(juceRmlUi::ElemValue::getValue(m_masterVolume), 0.0f, 1.0f);
+				getProcessor().setOutputGain(gain);
+				m_tipEncoder.reset();
+				m_tipUntil = juce::Time::getMillisecondCounterHiRes() + g_valueTipMilliseconds;
+				m_valueTip->show(*m_masterVolume, "Volume", std::to_string(juce::roundToInt(gain * 100.0f)) + "%");
 			});
 	}
 
@@ -2906,6 +2991,7 @@ namespace mdJucePlugin
 
 		_accum -= static_cast<float>(steps);
 
+		showKnobValue(_encoder);
 		emitEncoderSteps(_encoder, steps);
 	}
 
@@ -2962,6 +3048,7 @@ namespace mdJucePlugin
 			value += g_encoderRange;
 		knob->setValue(value, false);
 		*last = value;
+		showKnobValue(_encoder);
 	}
 
 	// Shows keys and encoder switches held from panel MIDI as pressed. A key the
@@ -3291,6 +3378,7 @@ namespace mdJucePlugin
 		}
 		if(m_lcdInteractionInputChanged)
 			updateLcdInteractionState();
+		updateKnobValue(nowMilliseconds);
 
 		if(m_lcdCanvas && m_lcdChanged)
 			m_lcdCanvas->repaint();

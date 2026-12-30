@@ -245,27 +245,31 @@ namespace mdJucePlugin
 		_menu.addSubMenu("Panel", std::move(panel));
 	}
 
-	void PluginEditorState::initContextMenu(juceRmlUi::Menu& _menu)
+	void PluginEditorState::createMenu(juceRmlUi::Menu& _menu)
 	{
-		jucePluginEditorLib::PluginEditorState::initContextMenu(_menu);
-		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
-		if(processor.getModel() == md::MachineModel::Machinedrum)
+		if(auto* const editor = dynamic_cast<Editor*>(getEditor()))
 		{
-			const bool available = processor.isRamRecordingModeAvailable();
-			const auto mode = processor.getRamRecordingMode();
-			juceRmlUi::Menu ramRecording;
-			ramRecording.addEntry("Complete tails (recommended)", available,
-				mode == md::RamRecordingMode::CompleteTail, [&processor]
-				{
-					processor.setRamRecordingMode(md::RamRecordingMode::CompleteTail);
-				});
-			ramRecording.addEntry("Original finalization", available,
-				mode == md::RamRecordingMode::Original, [&processor]
-				{
-					processor.setRamRecordingMode(md::RamRecordingMode::Original);
-				});
-			_menu.addSubMenu("RAM recording", std::move(ramRecording));
+			_menu.addEntry("Pattern", editor->isSequencerViewAvailable(), editor->isSequencerViewOpen(),
+				[editor] { editor->setSequencerViewOpen(!editor->isSequencerViewOpen()); });
+			_menu.addEntry("Mixer", editor->isSequencerViewAvailable(), editor->isMixerViewOpen(),
+				[editor] { editor->setMixerViewOpen(!editor->isMixerViewOpen()); });
 		}
+		addKitMenu(_menu);
+		_menu.addSeparator();
+		addMachineMenus(_menu);
+		_menu.addSeparator();
+		addPanelMenu(_menu);
+		addScaleMenu(_menu);
+		_menu.addSeparator();
+		addSysexMenu(_menu);
+		_menu.addSeparator();
+		addSettingsEntry(_menu);
+		addDiagnosticsMenu(_menu);
+	}
+
+	void PluginEditorState::addMachineMenus(juceRmlUi::Menu& _menu)
+	{
+		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
 		const auto external = processor.isTempoExternal();
 		juceRmlUi::Menu tempo;
 		tempo.addEntry("Internal", external.has_value(), external == false,
@@ -286,9 +290,29 @@ namespace mdJucePlugin
 				: "Load the plug-in again to use this setting", false, false, {});
 			_menu.addSubMenu("Track outputs", std::move(tracks));
 		}
-		addKitMenu(_menu);
+		if(processor.getModel() == md::MachineModel::Machinedrum)
+		{
+			const bool available = processor.isRamRecordingModeAvailable();
+			const auto mode = processor.getRamRecordingMode();
+			juceRmlUi::Menu ramRecording;
+			ramRecording.addEntry("Complete tails (recommended)", available,
+				mode == md::RamRecordingMode::CompleteTail, [&processor]
+				{
+					processor.setRamRecordingMode(md::RamRecordingMode::CompleteTail);
+				});
+			ramRecording.addEntry("Original finalization", available,
+				mode == md::RamRecordingMode::Original, [&processor]
+				{
+					processor.setRamRecordingMode(md::RamRecordingMode::Original);
+				});
+			_menu.addSubMenu("RAM recording", std::move(ramRecording));
+		}
 		addStartupMemoryMenu(_menu);
-		addPanelMenu(_menu);
+	}
+
+	void PluginEditorState::addDiagnosticsMenu(juceRmlUi::Menu& _menu)
+	{
+		const auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
 		juceRmlUi::Menu diagnostics;
 		diagnostics.addEntry(processor.performanceDiagnosticsActive()
 			? "Stop performance capture" : "Start performance capture", [this]
@@ -307,23 +331,22 @@ namespace mdJucePlugin
 		diagnostics.addSeparator();
 		diagnostics.addEntry(processor.performanceDiagnosticsStatus(), false, false, {});
 		_menu.addSubMenu("Performance diagnostics", std::move(diagnostics));
+	}
 
+	void PluginEditorState::addSysexMenu(juceRmlUi::Menu& _menu)
+	{
 		auto* const editor = dynamic_cast<Editor*>(getEditor());
 		if(!editor)
 			return;
 
-		_menu.addEntry("Pattern view (preview)", editor->isSequencerViewAvailable(), editor->isSequencerViewOpen(),
-			[editor] { editor->setSequencerViewOpen(!editor->isSequencerViewOpen()); });
-		_menu.addEntry("Mixer", editor->isSequencerViewAvailable(), editor->isMixerViewOpen(),
-			[editor] { editor->setMixerViewOpen(!editor->isMixerViewOpen()); });
-
+		juceRmlUi::Menu sysex;
 		const bool active = editor->isUserSysexTransferActive();
 		if(editor->canResumeUserSysexTransfer())
-			_menu.addEntry("Resume SysEx Transfer - machine is ready", true, false,
+			sysex.addEntry("Resume SysEx Transfer - machine is ready", true, false,
 				[editor] { editor->resumeUserSysexTransfer(); });
 		const bool cancellable = editor->canCancelUserSysexTransfer();
 		const bool recording = editor->isSysexRecording();
-		_menu.addEntry(editor->getUserSysexMenuText(),
+		sysex.addEntry(editor->getUserSysexMenuText(),
 			(!active && !recording) || cancellable, false, [this, editor, cancellable]
 			{
 				if(cancellable)
@@ -343,7 +366,7 @@ namespace mdJucePlugin
 		const bool exporting = editor->isSysexDumpExportRunning();
 		const auto addExport = [&](const char* _text, const md::SysexDumpScope _scope)
 		{
-			_menu.addEntry(_text, !active && !recording, false, [editor, _scope]
+			sysex.addEntry(_text, !active && !recording, false, [editor, _scope]
 			{
 				const auto lifetime = editor->getLifetimeToken();
 				juce::MessageManager::callAsync([lifetime, editor, _scope]
@@ -356,7 +379,7 @@ namespace mdJucePlugin
 		addExport("Save Current Kit to SysEx File...", md::SysexDumpScope::CurrentKit);
 		addExport("Save Current Pattern to SysEx File...", md::SysexDumpScope::CurrentPattern);
 		addExport("Save All Kits, Patterns, Songs and Globals...", md::SysexDumpScope::AllUserData);
-		_menu.addEntry(editor->getSysexRecordingMenuText(),
+		sysex.addEntry(editor->getSysexRecordingMenuText(),
 			recording || !active, false, [editor, recording, exporting]
 			{
 				const auto lifetime = editor->getLifetimeToken();
@@ -372,5 +395,7 @@ namespace mdJucePlugin
 						editor->startSysexRecording();
 				});
 			});
+		_menu.addSubMenu(editor->canResumeUserSysexTransfer() ? "SysEx (machine is ready)"
+			: active ? "SysEx (sending)" : recording ? "SysEx (recording)" : "SysEx", std::move(sysex));
 	}
 }

@@ -205,6 +205,13 @@
 	width: 100%;
 }
 
+/* The print goes down with its key. */
+.elektronButton:active > .elektronButtonGlyph, .elektronButton:checked > .elektronButtonGlyph,
+.elektronButton.keyboardHeld > .elektronButtonGlyph
+{
+	top: 1dp;
+}
+
 .elektronPlayIcon
 {
 	decorator: image(elektronPlayTriangle.png contain center);
@@ -255,6 +262,49 @@
 .elektronBoardButton:hover > .elektronBoardKey
 {
 	background-color: #4b4e48;
+}
+
+.elektronBoardButton:active > .elektronBoardKey
+{
+	background-color: #d05f3d;
+}
+
+/* The value of the knob being turned, over it. The editor places it. */
+.elektronValueTip
+{
+	display: none;
+	height: 18dp;
+	pointer-events: none;
+	position: absolute;
+	text-align: center;
+	width: 160dp;
+	z-index: 98;
+}
+
+.elektronValueTip.shown
+{
+	display: block;
+}
+
+.elektronValueTipLabel
+{
+	background-color: #17191c;
+	border: 1dp #5d636b;
+	border-radius: 3dp;
+	box-sizing: border-box;
+	color: #b9bcb8;
+	display: inline-block;
+	font-size: 10dp;
+	height: 18dp;
+	line-height: 16dp;
+	padding: 0dp 7dp;
+	white-space: nowrap;
+}
+
+.elektronValueTipLabel span
+{
+	color: #ffffff;
+	font-weight: bold;
 }
 
 /* RECORD is red even when idle. A pale face and dark border distinguish

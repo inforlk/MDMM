@@ -18,8 +18,10 @@
 #include "mdPanelMidiController.h"
 #include "mdPanelMidiService.h"
 #include "mdPanelAffordances.h"
+#include "mdPluginProcessor.h"
 #include "mdMixerView.h"
 #include "mdSequencerView.h"
+#include "mdValueTip.h"
 #include "mdLib/mdfrontpanel.h"
 #include "mdLib/mdsyseximport.h"
 #include "mdLib/mdsysexdumpexport.h"
@@ -145,6 +147,18 @@ namespace mdJucePlugin
 		// A double click: the control goes to its default value.
 		void resetPanelControl(const lcdInteraction::State& _state, unsigned _target);
 		void resetKnob(md::PanelEncoder _encoder);
+		struct KnobTarget
+		{
+			lcdInteraction::State state;
+			unsigned target;
+		};
+		// What a knob sets on the page the machine shows.
+		std::optional<KnobTarget> knobTarget(md::PanelEncoder _encoder) const;
+		// The label with the value of the knob being turned.
+		std::optional<AudioPluginAudioProcessor::ControlValue> readKnob(md::PanelEncoder _encoder);
+		void showKnobValue(md::PanelEncoder _encoder);
+		void updateKnobValue(double _nowMilliseconds);
+		juceRmlUi::ElemKnob* knobElement(md::PanelEncoder _encoder) const;
 		// Turns the knob behind an LCD target. _fine: the tempo by tenths.
 		void turnLcdTarget(unsigned _target, int _steps, bool _fine);
 		void updateLcdInteractionState();
@@ -271,6 +285,12 @@ namespace mdJucePlugin
 		lcdInteraction::DragGesture m_lcdDragGesture;
 		lcdInteraction::DoubleClick m_lcdDoubleClick;
 		std::array<lcdInteraction::DoubleClick, 10> m_knobDoubleClicks;	// indexed by md::PanelEncoder
+		std::unique_ptr<ValueTip> m_valueTip;
+		std::optional<md::PanelEncoder> m_tipEncoder;	// none for MASTER VOLUME
+		std::optional<AudioPluginAudioProcessor::ControlValue> m_tipFirst;	// before the turn
+		bool m_tipMoved = false;
+		double m_tipUntil = 0;
+		double m_tipReadAt = 0;
 		int m_lcdFineTempo = 0;	// tenths of a bpm
 		uint32_t m_lcdFineTempoMs = 0;
 		lcdInteraction::DetentAccumulator m_lcdWheelAccumulator;

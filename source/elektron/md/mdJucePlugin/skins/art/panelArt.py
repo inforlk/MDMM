@@ -109,14 +109,16 @@ def glow(light, centre):
 	return toImage(mix(light, led, inside(5 - r)), np.maximum(inside(5 - r), .62 * t ** 2.2 * (3 - 2 * t)))
 
 
-def keyFace(top, upper, lower, bottom, side):
-	"""Light and shade over a key's own colour, for a nine-patch with corners of 16 pixels."""
+def keyFace(top, upper, lower, bottom, side, hole=0):
+	"""Light and shade over a key's own colour, for a nine-patch with corners of 16 pixels. A pressed key lies in the
+	shadow of its hole's edge."""
 	n = 128
 	y, x = np.mgrid[0:n, 0:n].astype(float)
 	v = upper + (lower - upper) * y / (n - 1)
 	v += np.where(x < 3, side, 0) - np.where(n - 1 - x < 3, side * 1.4, 0)
 	v += np.where(y < 3, top, np.where(y < 5, top * .35, 0))
 	v -= np.where(n - 1 - y < 5, bottom * (1 - (n - 1 - y) / 6), 0)
+	v -= hole * (np.exp(-y / 6) + .5 * np.exp(-x / 3.5) + .3 * np.exp(-(n - 1 - x) / 2))
 	white = np.where(v[..., None] > 0, 255, 0).repeat(3, 2)
 	face = np.dstack([white, np.clip(np.abs(v), 0, 1) * 255]).astype(np.uint8)
 	# Its edges go on around it, as the software renderer reads a stretched patch from beyond them.
@@ -251,9 +253,10 @@ def main():
 		leds.paste(glow(colour(light), colour(centre)), (i * 104, 0))
 	save(leds, SHARED, 'elektronLedGlowAtlas.png')
 
-	keys = Image.new('RGBA', (480, 160))
+	keys = Image.new('RGBA', (640, 160))
 	for i, key in enumerate(((.30, .085, -.10, .42, .07), (.85, .22, -.09, .26, .12), (.38, .12, -.10, .34, .08))):
 		keys.paste(keyFace(*key), (i * 160, 0))
+	keys.paste(keyFace(0, -.10, .02, 0, 0, hole=.72), (480, 0))
 	save(keys, SHARED, 'elektronKeyFaceAtlas.png')
 	small = 1 - shadows((60, 32), [('key', 8, 14, 44, 15, ((1.2, .8, .5), (2, 1.6, .3)))], 1.2)
 	save(blend([((0, 0, 0), small)]), SHARED, 'elektronBoardKeyShadow.png')

@@ -1,8 +1,10 @@
 #include "mdPluginProcessor.h"
 
 #include "mdController.h"
+#include "mdMachineTable.h"
 #include "mdPanelDefaults.h"
 #include "mdPluginEditorState.h"
+#include "mdSequencerModel.h"
 #include "mdStandalonePlusDrivePersistence.h"
 #include "mdStorageImage.h"
 
@@ -1822,6 +1824,109 @@ namespace mdJucePlugin
 		case SurfaceKind::Tempo: break;
 		}
 		return false;
+	}
+
+	std::optional<AudioPluginAudioProcessor::ControlValue> AudioPluginAudioProcessor::readLcdControl(
+		const lcdInteraction::State& _state, const md::FrontPanel& _panel, const unsigned _target)
+	{
+		if((_state.activeEncoderMask >> _target & 1) == 0)
+			return {};
+		ControlValue result;
+		if(_target == lcdInteraction::g_tempoTarget)
+		{
+			result.parameter = g_tempoParameter;
+			result.value = getMachineTempo();
+			if(result.value == 0)
+				return {};
+			result.name = "Tempo";
+			result.text = juce::String(result.value / 24.0, 1).toStdString();
+			result.atEnd = result.value <= 30 * 24 || result.value >= 300 * 24;
+			return result;
+		}
+		const auto level = _target == lcdInteraction::g_levelTarget;
+		const auto page = level ? std::nullopt : lcdInteraction::dataPage(_panel, m_model);
+		// The MD's master effects, in the live kit. The echo's time is a text of its own on the LCD.
+		struct Effect
+		{
+			lcdInteraction::SurfaceKind surface;
+			uint32_t offset;
+			uint8_t bipolar;	// bit k: knob k
+			std::array<const char*, 8> knobs;
+		};
+		static constexpr Effect g_effects[] =
+		{
+			{lcdInteraction::SurfaceKind::MasterFxEcho, 0x432, 0, {nullptr, "Echo modulation", "Echo mod frequency",
+				"Echo feedback", "Echo filter frequency", "Echo filter width", "Echo mono", "Echo level"}},
+			{lcdInteraction::SurfaceKind::MasterFxReverb, 0x42a, 0, {"Reverb delay volume", "Reverb predelay",
+				"Reverb decay", "Reverb damping", "Reverb highpass", "Reverb lowpass", "Reverb gate", "Reverb level"}},
+			{lcdInteraction::SurfaceKind::MasterFxEq, 0x43a, 1 << 1 | 1 << 3 | 1 << 5, {"EQ low frequency", "EQ low gain",
+				"EQ high frequency", "EQ high gain", "EQ peak frequency", "EQ peak gain", "EQ peak Q", "EQ gain"}},
+			{lcdInteraction::SurfaceKind::MasterFxDynamics, 0x442, 0, {"Dynamics attack", "Dynamics release",
+				"Dynamics threshold", "Dynamics ratio", "Dynamics knee", "Dynamics highpass", "Dynamics output gain",
+				"Dynamics mix"}},
+		};
+		const Effect* effect = nullptr;
+		if(!level)
+			for(const auto& e : g_effects)
+				if(e.surface == _state.surface)
+					effect = &e;
+		if(effect)
+		{
+			const auto* const name = effect->knobs[_target];
+			if(!name || !withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+			{
+				result.value = _memory.read8(_bridge.layout().workingKit + effect->offset + _target);
+				return true;
+			}) || result.value > 127)
+				return {};
+			result.parameter = 0x100 + static_cast<int>(effect->offset + _target);
+			result.name = name;
+			const auto shown = (effect->bipolar >> _target & 1) != 0 ? result.value - 64 : result.value;
+			result.text = shown < 0 ? "\xe2\x88\x92" + std::to_string(-shown) : std::to_string(shown);
+			result.atEnd = result.value == 0 || result.value == 127;
+			return result;
+		}
+		// The LFO window's last three are the routing page's LFO knobs; the LCD writes the others out.
+		if(!level && (_state.surface == lcdInteraction::SurfaceKind::Lfo ? _target < 5
+			: _state.surface != lcdInteraction::SurfaceKind::EditGrid || !page))
+			return {};
+		uint16_t machine = 0;
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			md::RamKitView kit;
+			_bridge.readKit(_memory, kit);
+			result.track = _bridge.currentTrack(_memory);
+			if(result.track < 0 || result.track >= _bridge.layout().tracks)
+				return false;
+			const auto track = static_cast<size_t>(result.track);
+			machine = kit.machines[track];
+			if(level)
+			{
+				result.parameter = _bridge.layout().lockParams;
+				result.value = kit.levels[track];
+				return true;
+			}
+			result.parameter = static_cast<int>((_state.surface == lcdInteraction::SurfaceKind::Lfo ? 2 : *page) * 8
+				+ _target);
+			result.value = kit.params[track][static_cast<size_t>(result.parameter)];
+			return true;
+		}) || result.value > 127)
+			return {};
+		result.atEnd = result.value == 0 || result.value == 127;
+		if(level)
+			result.name = "Level";
+		else if(result.parameter < 8)
+		{
+			const auto* const info = findMachine(m_model, machine);
+			if(!info || !info->knobs[_target] || (m_model == md::MachineModel::Machinedrum
+				&& machine == panelDefaults::g_mdCtr8p))
+				return {};
+			result.name = info->knobs[_target];
+		}
+		else
+			result.name = SequencerModel::paramName(m_model, result.parameter);
+		result.text = SequencerModel::valueText(m_model, result.parameter, result.value);
+		return result;
 	}
 
 	int AudioPluginAudioProcessor::getMachineTempo()

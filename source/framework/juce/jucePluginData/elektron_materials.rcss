@@ -12,6 +12,8 @@
 	elektronLightKeyFaceInner: 192px 32px 96px 96px;
 	elektronRedKeyFace: 336px 16px 128px 128px;
 	elektronRedKeyFaceInner: 352px 32px 96px 96px;
+	elektronPressedKeyFace: 496px 16px 128px 128px;
+	elektronPressedKeyFaceInner: 512px 32px 96px 96px;
 	resolution: 2x;
 	src: elektronKeyFaceAtlas.png;
 }
@@ -42,6 +44,14 @@ button, .elektronBoardKey
 .elektronKey--red
 {
 	decorator: ninepatch(elektronRedKeyFace, elektronRedKeyFaceInner, 1.0) padding-box;
+	image-color: #ffffff;
+}
+
+/* A key held down sinks below the edge of its hole, whatever its own colour. */
+.elektronPanel button:active, .elektronPanel button:checked, .elektronPanel button.keyboardHeld,
+.elektronBoardButton:active > .elektronBoardKey
+{
+	decorator: ninepatch(elektronPressedKeyFace, elektronPressedKeyFaceInner, 1.0) padding-box;
 	image-color: #ffffff;
 }
 

@@ -312,18 +312,18 @@ namespace mdJucePlugin
 		return paramName(m_model, _param);
 	}
 
-	bool SequencerModel::bipolar(const int _param) const
+	bool SequencerModel::bipolar(const md::MachineModel _model, const int _param)
 	{
-		if(m_model == md::MachineModel::Monomachine)
+		if(_model == md::MachineModel::Monomachine)
 			return _param == 14 || _param == 25;	// amp pan, EQ gain
 		return _param == 11 || _param == 18;	// EQ gain, pan
 	}
 
-	std::string SequencerModel::valueText(const int _param, const int _value) const
+	std::string SequencerModel::valueText(const md::MachineModel _model, const int _param, const int _value)
 	{
 		if(_value < 0)
 			return "\xe2\x80\x93";	// en dash
-		const auto v = bipolar(_param) ? _value - 64 : _value;
+		const auto v = bipolar(_model, _param) ? _value - 64 : _value;
 		return v < 0 ? "\xe2\x88\x92" + std::to_string(-v) : std::to_string(v);	// minus sign
 	}
 

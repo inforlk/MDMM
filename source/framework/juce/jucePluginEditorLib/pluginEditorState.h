@@ -117,6 +117,11 @@ namespace jucePluginEditorLib
 	protected:
 		virtual Editor* createEditor(const Skin& _skin) = 0;
 
+		// Everything openMenu() shows, initContextMenu() included. The add functions are for one that is laid out anew.
+		virtual void createMenu(juceRmlUi::Menu& _menu);
+		void addScaleMenu(juceRmlUi::Menu& _menu);
+		void addSettingsEntry(juceRmlUi::Menu& _menu);
+
 		Processor& m_processor;
 
 	private:

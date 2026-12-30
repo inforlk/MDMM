@@ -19,7 +19,10 @@ namespace mdJucePlugin
 
 	private:
 		jucePluginEditorLib::Editor* createEditor(const jucePluginEditorLib::Skin& _skin) override;
-		void initContextMenu(juceRmlUi::Menu& _menu) override;
+		void createMenu(juceRmlUi::Menu& _menu) override;
+		void addMachineMenus(juceRmlUi::Menu& _menu);
+		void addDiagnosticsMenu(juceRmlUi::Menu& _menu);
+		void addSysexMenu(juceRmlUi::Menu& _menu);
 		void addStartupMemoryMenu(juceRmlUi::Menu& _menu);
 		void addPanelMenu(juceRmlUi::Menu& _menu);
 		void addKitMenu(juceRmlUi::Menu& _menu);

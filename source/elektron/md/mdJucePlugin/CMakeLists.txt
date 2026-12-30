@@ -45,6 +45,7 @@ set(SOURCES
 	mdMeterLights.cpp mdMeterLights.h
 	mdMixerView.cpp mdMixerView.h
 	mdSequencerView.cpp mdSequencerView.h
+	mdValueTip.cpp mdValueTip.h
 	mdPluginProcessor.cpp mdPluginProcessor.h
 	mdStandalonePlusDrivePersistence.cpp mdStandalonePlusDrivePersistence.h
 	mdStorageImage.cpp mdStorageImage.h

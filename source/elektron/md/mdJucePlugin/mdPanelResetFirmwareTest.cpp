@@ -139,6 +139,7 @@ namespace
 		}
 
 		Harness harness;
+		int labels = 0;
 	};
 
 	bool lit(const lcd::State& _state, const unsigned _target) { return (_state.activeEncoderMask >> _target & 1) != 0; }
@@ -158,6 +159,13 @@ namespace
 				_machine.turn(_encoder, steps);
 		}
 		require(_read() != _default, _where + ": the knob did not move the value");
+		// What the label over the knob says.
+		if(const auto told = _machine.harness.processor.readLcdControl(_machine.state(_where), _machine.panel(), _target))
+		{
+			require(told->value == _read() && !told->name.empty() && !told->text.empty(), _where + ": the label says "
+				+ told->name + " " + told->text);
+			++_machine.labels;
+		}
 		_machine.reset(_target, _where);
 		require(_read() == _default, _where + ": " + std::to_string(_read()) + " instead of "
 			+ std::to_string(_default));
@@ -320,6 +328,9 @@ namespace
 		verifyTempo(machine);
 		if(_model == md::MachineModel::Machinedrum)
 			verifyMasterEffects(machine);
+		// All but CTR-8P's knobs, the MD LFO window's first five and the echo's time.
+		std::cout << "  " << machine.labels << " labels\n";
+		require(machine.labels >= (_model == md::MachineModel::Machinedrum ? 50 : 45), "labels missing");
 		verifyTable(machine);
 		std::cout << "mdPanelResetFirmwareTest: " << modelName(_model) << " PASS\n";
 		return true;

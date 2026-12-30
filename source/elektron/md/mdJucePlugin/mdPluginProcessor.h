@@ -93,6 +93,20 @@ namespace mdJucePlugin
 		juce::StringArray getKits() const;
 		// Gives the control under an LCD target its default value. False where that is not known.
 		bool resetLcdControl(const lcdInteraction::State& _state, const md::FrontPanel& _panel, unsigned _target);
+		// What a turn of the control under an LCD target changes, as the board names and shows it. Not set where the
+		// machine's memory does not tell.
+		struct ControlValue
+		{
+			int track = 0;
+			int parameter = 0;	// tells one control from another
+			int value = 0;
+			bool atEnd = false;	// a turn may leave it as it is
+			std::string name;
+			std::string text;
+		};
+		static constexpr int g_tempoParameter = -1;
+		std::optional<ControlValue> readLcdControl(const lcdInteraction::State& _state, const md::FrontPanel& _panel,
+			unsigned _target);
 		// The tempo the machine runs at, bpm x 24; 0 while it is not known.
 		int getMachineTempo();
 		// The machine id on each track. False while the machine starts or is busy, or for an OS without known addresses.
