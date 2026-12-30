@@ -607,6 +607,8 @@ namespace md
 		m_cycles += last;
 		if(m_run.ended_on_idle)
 			m_runEndsHere = true;
+		if(m_cpuJit)
+			m_cpuJit->addCredit(m_run.elapsed);
 		_elapsed = m_run.elapsed;
 		_instructions = m_run.instructions;
 		return last;

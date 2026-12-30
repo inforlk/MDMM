@@ -1840,6 +1840,12 @@ namespace md
 			++heat;
 			return nullptr;
 		}
+		if(m_threshold)
+		{
+			if(m_credit < g_blockCost)
+				return nullptr;
+			m_credit -= g_blockCost;
+		}
 
 		if(m_memory->left() < g_maxBlockCode)
 			flush();

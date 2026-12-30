@@ -108,10 +108,20 @@ namespace md
 		};
 		const Statistics& statistics() const { return m_statistics; }
 
-		// How often a block has to be reached before code is generated for it
+		// To be called with the cycles the CPU has run. Generating code is paid for with them, so when the firmware enters
+		// hundreds of new blocks at once, the work is spread over time instead of ending up in one audio block. The
+		// interpreter runs the blocks that have to wait.
+		void addCredit(const uint64_t _cycles)
+		{
+			m_credit = _cycles < g_maxCredit - m_credit ? m_credit + static_cast<uint32_t>(_cycles) : g_maxCredit;
+		}
+
+		// How often a block has to be reached before code is generated for it. 0 generates it at once, credit or not
 		void setThreshold(const uint32_t _threshold) { m_threshold = _threshold; }
 
 		static constexpr uint32_t g_lineShift = 4;
+		static constexpr uint32_t g_blockCost = 4000;	// cycles, a tenth of a millisecond
+		static constexpr uint32_t g_maxCredit = 40 * g_blockCost;
 
 	private:
 		friend void* ::md_cpu_jit_miss(md_cpu_jit*, m68ki_cpu_core_*, uint32_t);
@@ -142,6 +152,7 @@ namespace md
 		std::unique_ptr<Memory> m_memory;
 		std::vector<uint8_t> m_heat;
 		uint32_t m_threshold = 32;
+		uint32_t m_credit = g_maxCredit;
 		Statistics m_statistics;
 	};
 }
