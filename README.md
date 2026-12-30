@@ -3,28 +3,31 @@
 MDMM is based on [gearmulator-md-mm](https://github.com/joelanders/gearmulator-md-mm)
 by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself based
 on [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects. The emulation
-is their work. MDMM adds **dark panels**, a **mixer**, a **startup memory**, a **kit library**,
-**patterns you drag out as MIDI**, **knobs you can automate**, the **CLAP** format and **lower CPU use**.
+is their work. MDMM adds a **pattern editor**, a **mixer**, **drawn panels, light and dark**, an **output for each
+track**, a **startup memory**, a **kit library**, **patterns you drag out as MIDI**, **knobs you can
+automate**, the **CLAP** format and **lower CPU use**.
 
-There are two plug-ins, one for each machine. This is the new home of
-[MDMM-Metcha](https://github.com/inforlk/MDMM-Metcha), where versions 1.0.0 to 1.0.4 are. In a DAW,
-version 1.0.4 is listed as **MDMM-Metcha Machinedrum** and **MDMM-Metcha Monomachine**.
+There are two plug-ins: **MDMM Machinedrum** and **MDMM Monomachine**.
 
 Each one has a **light** and a **dark** panel. Switch between them with a right-click, **Panel**.
 
 ### Machinedrum
 
-![Machinedrum, light panel](doc/mdmm-metcha/machinedrum.png)
+![Machinedrum, light panel](doc/mdmm-metcha/machinedrum.jpg)
 
-![Machinedrum, dark panel](doc/mdmm-metcha/machinedrum-dark.png)
+![Machinedrum, dark panel](doc/mdmm-metcha/machinedrum-dark.jpg)
 
 ### Monomachine
 
-![Monomachine, light panel](doc/mdmm-metcha/monomachine.png)
+![Monomachine, light panel](doc/mdmm-metcha/monomachine.jpg)
 
-![Monomachine, dark panel](doc/mdmm-metcha/monomachine-dark.png)
+![Monomachine, dark panel](doc/mdmm-metcha/monomachine-dark.jpg)
 
-⬇️ **[Download for Windows](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.4)**
+### Pattern editor
+
+![Pattern editor of the Machinedrum](doc/mdmm-metcha/pattern-machinedrum.png)
+
+⬇️ **[Download for Windows](https://github.com/inforlk/MDMM/releases/latest)**
 
 📖 **Original project:** [README](README.gearmulator-md-mm.md) · [Downloads](https://github.com/joelanders/gearmulator-md-mm/releases)
 
@@ -33,23 +36,32 @@ Each one has a **light** and a **dark** panel. Switch between them with a right-
 
 ## What MDMM changes
 
-Version 1.0.4, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
+Based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
 works on both machines, except where it says otherwise.
 
-**New in 1.0.4:**
+**New in this version:**
 
-- A mixer with real level meters for every track and the main outputs, and its own button on the panel.
-- No CPU peak while the plug-in loads.
-- Play is no longer lost if you press it while the machine is starting.
-- The startup memory of the Machinedrum works when the firmware of both machines is in the same folder.
-- A smaller arrow in the submenus.
+- A new pattern editor: every track at once, with its locks, notes and kit below and beside it.
+- New panels, drawn with one light from above: metal grain, shadows, lit LEDs and glass on the display.
+  Keys sink when pressed.
+- Turn a knob and its name and value show over it.
+- An optional stereo output for each track.
+- The machines can also start with Elektron's OS `.syx` file instead of the 8 MB dump, with less in them (see below).
+- Less work for the emulated main processor.
+- A shorter right-click menu, with everything for SysEx in one place.
+- The meters of the Machinedrum's mixer show the right track when tracks are routed to outputs C to F.
+- New names: the plug-ins and their files are called **MDMM Machinedrum** and **MDMM Monomachine**.
 
 **All the changes:**
 
 | Change | What it does |
 |---|---|
-| Dark panels | A black and grey panel for each machine, with menus and settings to match. |
+| Pattern editor | Trigs, notes, locks, accent, slide, swing and the kit of every track in one view. |
+| Light and dark panels | Two drawn panels for each machine, with menus and settings to match. |
 | Mixer | Level, pan, delay, reverb (Machinedrum), mute and solo of every track in one view, with a level meter for each track and for the main outputs. It has its own button on the panel. |
+| Track outputs | A stereo output for each track, next to the original outputs. Off by default. |
+| Knob values | The name and value of a knob while you turn it. |
+| Start from the OS file | Works with the `.syx` of the OS where there is no 8 MB dump. |
 | Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. Also in the standalone app. |
 | Kit library | Save kits under a name and load them in any project. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
@@ -57,31 +69,59 @@ works on both machines, except where it says otherwise.
 | More on the display | Move the level and the tempo with the mouse. Double-click a control for its default value. |
 | Knobs back to default | Double-click a panel knob, A to H or LEVEL. |
 | Computer keys | The arrows, Enter and Escape work the panel. Hold an arrow to keep moving, as with the mouse. |
-| Pattern board sliders | They move sideways or up and down, with Ctrl for precise movement. |
-| MIDI channel check | If the machine's own MIDI channel is off, mute, solo and the sound sliders of the pattern board and the mixer offer to turn it on. |
+| Pattern editor sliders | They move sideways or up and down, with Ctrl for precise movement. |
+| MIDI channel check | If the machine's own MIDI channel is off, mute, solo and the sound sliders of the pattern editor and the mixer offer to turn it on. |
 | Tempo sync | Choose Internal or External (DAW) in the right-click menu. |
 | Machinedrum LFO window | It takes the mouse on every track. |
 | Saving without a gap | The sound no longer stops while the DAW saves the project. |
 | Smaller CPU peaks | Shorter pauses on the first notes, and the machine's start is spread over several audio blocks. |
 | Play while it starts | Press Play while the machine is still starting and it plays as soon as it is ready. |
 | CLAP | Built next to the VST3 and the standalone app. |
-| Less CPU | Faster emulation of the sound processor, and cheaper resampling when the DAW does not run at 44.1 kHz. |
+| Less CPU | Faster emulation of both processors, and cheaper resampling when the DAW does not run at 44.1 kHz. |
 | Smaller menus | The right-click menu and the settings window take less room. |
 | Windows build fix | Turns ASIO off when the downloaded ASIO SDK is one that JUCE cannot compile, instead of failing the build. |
 
 ## How to use it
 
-**Mixer.** The **Mixer** button is on the panel, between DC IN and POWER, and also in the menu. Drag the
+**Pattern editor.** Open it with the **PATTERN** key on the panel or from the menu. The tabs **Panel**,
+**Pattern** and **Mixer** at the top switch between the views.
+
+| Mouse | What it does |
+|---|---|
+| Click an empty step, or drag | Puts trigs. |
+| Right-click a trig, or drag | Removes them. |
+| Shift + drag, or Ctrl + click | Selects trigs. |
+| Alt + drag | Copies the selected trigs. |
+| Drag over the lock bars | Draws parameter locks. A right-click or a double click clears one. |
+| Notes lane (Monomachine) | Click puts or moves a note, right-click removes it, the wheel scrolls. |
+| Double click a slider | The parameter's default value. |
+
+**Copy**, **Paste**, **Clear** and the arrows work on the selected trigs, on the track or on the whole
+pattern. **Kit** and **Trigs** choose whether the sliders on the right set the kit or lock the selected
+trigs. The letters and numbers at the top choose the pattern, **1-32** and **33-64** the steps you see, and
+**Follow** turns the page with the machine. Ctrl + Z undoes and Ctrl + Shift + Z does it again.
+
+![Pattern editor of the Monomachine](doc/mdmm-metcha/pattern-monomachine.png)
+
+**Knob values.** While you turn a knob, its parameter and value show over it, and go away a second later.
+
+![Value over a knob](doc/mdmm-metcha/knob-value.jpg)
+
+**Mixer.** The **MIXER** key is on the panel, between DC IN and POWER, and also in the menu. Drag the
 faders and the bars; Ctrl gives precise movement and a double click the default value. It changes the
 sounds of the current kit, so save the kit to keep them. The meters show each track after its level and
 volume; the tails of delay and reverb only show in **MAIN**. Mute and solo are the same ones as in the
 **Pattern** view.
 
-![Mixer of the Machinedrum, with its level meters](doc/mdmm-metcha/mixer.png)
+![Mixer of the Monomachine, with its level meters](doc/mdmm-metcha/mixer.png)
 
 The other options are in the menu: right-click an empty part of the panel to open it.
 
 **Dark or light panel.** Choose it in **Panel**.
+
+**Track outputs.** In **Track outputs**, choose **One stereo output per track** and load the plug-in again. Each
+track comes out after its effects, level and pan, as well as in the original outputs. Leave the setting on
+to open projects that use these outputs. With all of them on, the plug-in uses more CPU.
 
 **Startup memory.** In **New instances start with**, choose **Save this machine's memory as...**
 to save the memory of this instance under a name. New instances start with the memory you select
@@ -98,7 +138,7 @@ folder. It exports the tracks that are not muted, or only the selected trigs. Pa
 slides are not exported. Machinedrum tracks 1 to 16 use notes 36 to 51, the ones the plug-in plays
 its tracks with. Version 1.0.0 used other notes, so drag clips made with it again.
 
-**The mouse.** Drag a knob, a control on the display or a slider of the pattern board:
+**The mouse.** Drag a knob, a control on the display or a slider of the pattern editor:
 
 | Mouse | What it does |
 |---|---|
@@ -111,7 +151,7 @@ its tracks with. Version 1.0.0 used other notes, so drag clips made with it agai
 plug-in window has the focus, and your DAW does not get them then. Switch them off in **Settings >
 Computer Keyboard**.
 
-**Mute, solo and sliders of the pattern board and the mixer.** They reach the machine over its own MIDI channel. If
+**Mute, solo and sliders of the pattern editor and the mixer.** They reach the machine over its own MIDI channel. If
 it is off, the plug-in asks whether to turn it on. Answer **Yes**, wait a few seconds and click mute or
 solo again. It changes the base channel in the machine's current global settings, and nothing else.
 
@@ -153,19 +193,30 @@ training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
 ## Installing
 
-Download [version 1.0.4](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.4) for Windows x64.
+Download the [latest version](https://github.com/inforlk/MDMM/releases/latest) for Windows x64.
 There are two files: the **PGO** one uses less CPU and sounds the same, so it is the recommended one.
 Close your DAW, copy the files here and scan for plug-ins again:
 
 | Format | Files | Folder |
 |---|---|---|
-| VST3 | `Gearmulator MD.vst3`, `Gearmulator MM.vst3` | `C:\Program Files\Common Files\VST3` |
-| CLAP | `Gearmulator MD.clap`, `Gearmulator MM.clap` | `C:\Program Files\Common Files\CLAP` |
-| Standalone | `Gearmulator MD.exe`, `Gearmulator MM.exe` | any folder |
+| VST3 | `MDMM Machinedrum.vst3`, `MDMM Monomachine.vst3` | `C:\Program Files\Common Files\VST3` |
+| CLAP | `MDMM Machinedrum.clap`, `MDMM Monomachine.clap` | `C:\Program Files\Common Files\CLAP` |
+| Standalone | `MDMM Machinedrum.exe`, `MDMM Monomachine.exe` | any folder |
 
-The files keep their original names, so they replace the original plug-ins, and projects made with
-the original VST3 open with this version. Your own firmware goes, as in the original, in the `roms`
-folder of `Documents\Gearmulator Preview\Machinedrum` or `Documents\Gearmulator Preview\Monomachine`.
+**Coming from MDMM-Metcha 1.0.0 to 1.0.4 or from the original?** Delete the old `Gearmulator MD` and
+`Gearmulator MM` files from those folders, or your DAW may list each plug-in twice. The plug-in IDs are
+the same, so projects open with the new files, and your settings, kits and memories stay where they were.
+
+Your own firmware goes, as in the original, in the `roms` folder of
+`Documents\Gearmulator Preview\Machinedrum` or `Documents\Gearmulator Preview\Monomachine`. It is either
+of these, and the dump is used if both are there:
+
+| File | What works |
+|---|---|
+| 8 MB dump (`.bin`) | Everything. |
+| Elektron's OS file (`.syx`), Machinedrum OS 1.63 or Monomachine OS 1.32b | All but the factory samples of the Machinedrum UW and the factory DigiPRO waves of the Monomachine, which the file does not have. Sounds that use them are silent or different. |
+
+Versions 1.0.0 to 1.0.4 are in [MDMM-Metcha](https://github.com/inforlk/MDMM-Metcha/releases).
 
 ## Building from source
 
