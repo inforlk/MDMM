@@ -60,9 +60,8 @@ namespace mdJucePlugin
 		, m_sliders(isMonomachine(_board) ? std::vector<Slider>{{14, "PAN"}, {28, "DEL"}}
 			: std::vector<Slider>{{18, "PAN"}, {19, "DEL"}, {20, "REV"}})
 		, m_level(isMonomachine(_board) ? 56 : 24)
-		// Between DC IN and POWER, which leave less room than the other button has.
-		, m_button(_body, "mixerButton", "Mixer", isMonomachine(_board) ? 964.5f : 989.5f, 52.0f,
-			std::move(_open))
+		// Between DC IN and POWER.
+		, m_button(_body, "mixerButton", "MIXER", isMonomachine(_board) ? 990.5f : 1015.0f, std::move(_open))
 	{
 		auto* doc = _body.GetOwnerDocument();
 		// Over the panel, at its size, as the pattern board.

@@ -1,7 +1,7 @@
 /* Dark faceplate. Loaded last: colours only, no geometry. */
 body { background-color: #1d1f23; color: #c9cac5; }
 .mdChassis, .mmChassis { background-color: #1d1f23; border-color: #0c0d0f; }
-.elektronAluminumPanel { decorator: horizontal-gradient(#ffffff0a #00000018); }
+.mdChassis { decorator: image(mdPanelDark.jpg fill); }
 /* Black lines alone: with a shadow this faint, the software renderer sometimes drew neither. */
 .elektronPanelGroove { box-shadow: none; }
 
@@ -9,7 +9,8 @@ body { background-color: #1d1f23; color: #c9cac5; }
 .elektronActionLabel, .elektronPanel .elektronActionLabel { color: #a9aeb6; }
 
 .elektronButton { background-color: #3a3e44; border-color: #08090a; }
-.elektronButton:hover { background-color: #50555c; }
+.elektronButton:hover, .elektronBoardButton:hover > .elektronBoardKey { background-color: #50555c; }
+.elektronLedGlow { opacity: 1; }
 .elektronKey--light { border-color: #08090a; }
 .elektronSecondary { background-color: #4c5159; color: #f3ece0; }
 .elektronFunctionBezel { background-color: #4c5159; border-color: #7b818a; }
@@ -44,3 +45,4 @@ body { background-color: #1d1f23; color: #c9cac5; }
 .mdStepLed.lit, .mdModeLed.lit, .mdSequencerLed.lit, .mdDrumLed.lit,
 .mdModeDot.lit, .mdBankIndicator.lit, .mdTempoLed.lit, .mdScaleDot.lit { image-color: #ff6a47; }
 .elektronMasterMark { background-color: #7b818a; }
+.mdScreenLight { decorator: image(mdScreenLightDark.png fill); }

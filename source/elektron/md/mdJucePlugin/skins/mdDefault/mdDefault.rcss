@@ -13,6 +13,7 @@ body
 {
 	background-color: #d0d1cc;
 	border: 2dp #676863;
+	decorator: image(mdPanel.jpg fill);
 }
 
 .mdPortLabel
@@ -402,6 +403,7 @@ body
 .mdDrumLed
 {
 	image-color: #743328;
+	position: relative;
 }
 
 .mdDrumLed.lit
@@ -427,9 +429,18 @@ body
 
 .mdSoundKnob
 {
-	box-shadow: #0000002c 1dp 2dp 2dp -1dp;
 	decorator: image(mdSoundKnob_000 contain);
 	frames: 48;
 	speed: 1360;
 	spriteprefix: "mdSoundKnob_";
+}
+
+.mdScreenLight
+{
+	decorator: image(mdScreenLight.png fill);
+}
+
+.mdLcdGlass
+{
+	decorator: image(mdLcdGlass.png fill);
 }

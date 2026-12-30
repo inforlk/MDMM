@@ -116,12 +116,12 @@ source_tuple_before="$(python3 "${script_dir}/write_mdmm_receipt.py" \
   --allow-untracked-root "${output_dir}/.gearmulator-mdmm-release-root")"
 
 artifact_root="${build_dir}/products/Release"
-md_app="${artifact_root}/Standalone/Gearmulator MD.app"
-mm_app="${artifact_root}/Standalone/Gearmulator MM.app"
-md_vst3="${artifact_root}/VST3/Gearmulator MD.vst3"
-mm_vst3="${artifact_root}/VST3/Gearmulator MM.vst3"
-md_au="${artifact_root}/AU/Gearmulator MD.component"
-mm_au="${artifact_root}/AU/Gearmulator MM.component"
+md_app="${artifact_root}/Standalone/MDMM Machinedrum.app"
+mm_app="${artifact_root}/Standalone/MDMM Monomachine.app"
+md_vst3="${artifact_root}/VST3/MDMM Machinedrum.vst3"
+mm_vst3="${artifact_root}/VST3/MDMM Monomachine.vst3"
+md_au="${artifact_root}/AU/MDMM Machinedrum.component"
+mm_au="${artifact_root}/AU/MDMM Monomachine.component"
 build_runtime_home="${build_dir}/build-runtime-home"
 build_runtime_data="${build_runtime_home}/Documents"
 core_capacity_check="${build_dir}/mdmm-core-capacity.json"
@@ -417,12 +417,12 @@ fi
 
 package_dir="${output_dir}/${package_name}"
 mkdir -p "${package_dir}"
-/usr/bin/ditto "${md_app}" "${package_dir}/Gearmulator MD.app"
-/usr/bin/ditto "${mm_app}" "${package_dir}/Gearmulator MM.app"
-/usr/bin/ditto "${md_vst3}" "${package_dir}/Gearmulator MD.vst3"
-/usr/bin/ditto "${mm_vst3}" "${package_dir}/Gearmulator MM.vst3"
-/usr/bin/ditto "${md_au}" "${package_dir}/Gearmulator MD.component"
-/usr/bin/ditto "${mm_au}" "${package_dir}/Gearmulator MM.component"
+/usr/bin/ditto "${md_app}" "${package_dir}/MDMM Machinedrum.app"
+/usr/bin/ditto "${mm_app}" "${package_dir}/MDMM Monomachine.app"
+/usr/bin/ditto "${md_vst3}" "${package_dir}/MDMM Machinedrum.vst3"
+/usr/bin/ditto "${mm_vst3}" "${package_dir}/MDMM Monomachine.vst3"
+/usr/bin/ditto "${md_au}" "${package_dir}/MDMM Machinedrum.component"
+/usr/bin/ditto "${mm_au}" "${package_dir}/MDMM Monomachine.component"
 /usr/bin/ditto "${source_dir}/LICENSE.md" "${package_dir}/LICENSE.md"
 /usr/bin/ditto "${script_dir}/macsetup_Gearmulator-Elektron.command" \
   "${package_dir}/macsetup_Gearmulator-Elektron.command"
@@ -457,12 +457,12 @@ python3 "${script_dir}/write_mdmm_receipt.py" \
   ${core_capacity_receipt_args[@]+"${core_capacity_receipt_args[@]}"} \
   --output "${receipt}" \
   --archive "${archive}" \
-  --artifact "${package_dir}/Gearmulator MD.app" \
-  --artifact "${package_dir}/Gearmulator MM.app" \
-  --artifact "${package_dir}/Gearmulator MD.vst3" \
-  --artifact "${package_dir}/Gearmulator MM.vst3" \
-  --artifact "${package_dir}/Gearmulator MD.component" \
-  --artifact "${package_dir}/Gearmulator MM.component" \
+  --artifact "${package_dir}/MDMM Machinedrum.app" \
+  --artifact "${package_dir}/MDMM Monomachine.app" \
+  --artifact "${package_dir}/MDMM Machinedrum.vst3" \
+  --artifact "${package_dir}/MDMM Monomachine.vst3" \
+  --artifact "${package_dir}/MDMM Machinedrum.component" \
+  --artifact "${package_dir}/MDMM Monomachine.component" \
   --package-file "${package_dir}/macsetup_Gearmulator-Elektron.command" \
   --package-file "${package_dir}/INSTALL-macOS.txt"
 

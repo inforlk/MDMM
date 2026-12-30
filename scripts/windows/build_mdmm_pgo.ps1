@@ -95,8 +95,8 @@ Get-ChildItem -LiteralPath $vst3Root -Recurse -File -Filter '*.pgc' `
 # The first 20 seconds are the boot, the rest a performance: the machine runs its patterns to a transport and
 # gets notes, program changes and controllers, which is what the profile has to make fast.
 $training = @(
-    @{ Name = 'MD'; Plugin = Join-Path $vst3Root 'Gearmulator MD.vst3'; Firmware = $MdFirmware; Perform = 'drums' },
-    @{ Name = 'MM'; Plugin = Join-Path $vst3Root 'Gearmulator MM.vst3'; Firmware = $MmFirmware; Perform = 'synth' }
+    @{ Name = 'MD'; Plugin = Join-Path $vst3Root 'MDMM Machinedrum.vst3'; Firmware = $MdFirmware; Perform = 'drums' },
+    @{ Name = 'MM'; Plugin = Join-Path $vst3Root 'MDMM Monomachine.vst3'; Firmware = $MmFirmware; Perform = 'synth' }
 )
 
 try {

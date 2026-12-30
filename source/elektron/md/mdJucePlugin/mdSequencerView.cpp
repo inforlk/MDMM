@@ -238,8 +238,8 @@ namespace mdJucePlugin
 		juceRmlUi::EventListener::Add(doc, Rml::EventId::Keydown, [this](Rml::Event& _e) { onKeyDown(_e); });
 
 		// The way back from the panel, between MIDI THRU and DC IN.
-		m_openButton = std::make_unique<BoardButton>(m_body, "sequencerBoardButton", "Pattern",
-			_model == md::MachineModel::Machinedrum ? 871.0f : 843.0f, 60.0f, [this]
+		m_openButton = std::make_unique<BoardButton>(m_body, "sequencerBoardButton", "PATTERN",
+			_model == md::MachineModel::Machinedrum ? 901.0f : 873.0f, [this]
 		{
 			if(m_openBoard)
 				m_openBoard();
@@ -484,7 +484,7 @@ namespace mdJucePlugin
 		// The host names the clip after the file.
 		const auto name = juce::String(m_model.model() == md::MachineModel::Monomachine ? "MM " : "MD ")
 			+ juce::String(Model::patternName(view.pattern)) + " " + juce::String(view.kit.name.data()).trim();
-		const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MDMM-Metcha")
+		const auto file = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MDMM")
 			.getChildFile(juce::File::createLegalFileName(name).trim() + ".mid");
 		if(file.getParentDirectory().createDirectory().failed() || !file.replaceWithData(bytes.data(), bytes.size()))
 			return {};

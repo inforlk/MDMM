@@ -319,6 +319,7 @@ namespace mdJucePlugin
 		applyPixelPerfectPanel();
 		createPanelMidi();
 		createSequencerView();
+		titleStandaloneWindow();
 
 		// A transfer belongs to the emulated machine, not the lifetime of one
 		// editor window. Reattach progress monitoring after a reopen, or reclaim a
@@ -800,6 +801,21 @@ namespace mdJucePlugin
 	bool Editor::isStandalone() const
 	{
 		return getProcessor().wrapperType == juce::AudioProcessor::wrapperType_Standalone;
+	}
+
+	void Editor::titleStandaloneWindow()
+	{
+		if(!isStandalone())
+			return;
+		// JUCE titles the window after JucePlugin_Name, which also names the settings file and so has to stay.
+		const auto monomachine = getModel() == md::MachineModel::Monomachine;
+		juce::MessageManager::callAsync([panel = juce::Component::SafePointer<juce::Component>(getRmlComponent()),
+			title = juce::String(monomachine ? "MDMM Monomachine" : "MDMM Machinedrum")]
+		{
+			if(panel)
+				if(auto* const window = dynamic_cast<juce::DocumentWindow*>(panel->getTopLevelComponent()))
+					window->setName(title);
+		});
 	}
 
 	void Editor::applyComputerKeyboard()
@@ -3002,6 +3018,12 @@ namespace mdJucePlugin
 
 	void Editor::createLeds()
 	{
+		// An LED that is on throws light past its own edges, where its element must not take the mouse.
+		Rml::ElementList leds;
+		getDocument()->GetElementsByClassName(leds, "elektronLed");
+		for(auto* led : leds)
+			led->AppendChild(getDocument()->CreateElement("div"))->SetClassNames("elektronLedGlow");
+
 		for(uint32_t i=0; i<16; ++i)
 		{
 			m_stepLeds[i] = findChild("stepLed" + std::to_string(i), false);

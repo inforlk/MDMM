@@ -186,12 +186,12 @@ if (@($configuredPgo).Count -ne 1 -or $configuredPgo.Matches[0].Groups[1].Value 
 }
 
 $productRoot = Join-Path $SourceDir "bin\plugins\$Configuration"
-$mdVst3 = Get-Item -LiteralPath (Join-Path $productRoot 'VST3\Gearmulator MD.vst3')
-$mmVst3 = Get-Item -LiteralPath (Join-Path $productRoot 'VST3\Gearmulator MM.vst3')
-$mdClap = Get-Item -LiteralPath (Join-Path $productRoot 'CLAP\Gearmulator MD.clap')
-$mmClap = Get-Item -LiteralPath (Join-Path $productRoot 'CLAP\Gearmulator MM.clap')
-$mdStandalone = Get-Item -LiteralPath (Join-Path $productRoot 'Standalone\Gearmulator MD.exe')
-$mmStandalone = Get-Item -LiteralPath (Join-Path $productRoot 'Standalone\Gearmulator MM.exe')
+$mdVst3 = Get-Item -LiteralPath (Join-Path $productRoot 'VST3\MDMM Machinedrum.vst3')
+$mmVst3 = Get-Item -LiteralPath (Join-Path $productRoot 'VST3\MDMM Monomachine.vst3')
+$mdClap = Get-Item -LiteralPath (Join-Path $productRoot 'CLAP\MDMM Machinedrum.clap')
+$mmClap = Get-Item -LiteralPath (Join-Path $productRoot 'CLAP\MDMM Monomachine.clap')
+$mdStandalone = Get-Item -LiteralPath (Join-Path $productRoot 'Standalone\MDMM Machinedrum.exe')
+$mmStandalone = Get-Item -LiteralPath (Join-Path $productRoot 'Standalone\MDMM Monomachine.exe')
 $pluginTester = Find-ExactlyOne -Kind 'VST3 host' -Candidates @(
     Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Filter 'pluginTester.exe')
 

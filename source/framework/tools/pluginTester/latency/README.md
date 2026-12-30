@@ -23,7 +23,7 @@ Supply your own MD 1.63 / MM 1.32b firmware and an already-built plugin. Each ou
 ```sh
 /tmp/latency-python/bin/python source/pluginTester/latency/run.py /tmp/md-before \
   --host /tmp/latency-host/latency_host --model MD \
-  --plugin '/path/to/baseline/Gearmulator MD.vst3' \
+  --plugin '/path/to/baseline/MDMM Machinedrum.vst3' \
   --rom '/path/to/elektron_sps1-1uw_os1.63.bin' --seed '/path/to/MD-seed' \
   --rate 48000 --block 128 --phase 127 --scenario notes
 ```

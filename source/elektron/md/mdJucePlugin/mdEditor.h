@@ -93,6 +93,7 @@ namespace mdJucePlugin
 		std::shared_ptr<md::RamBridge> getRamBridge() const;
 		void applyLcdInteraction();
 		void applyComputerKeyboard();
+		void titleStandaloneWindow();
 		bool isComputerKeyboardEnabled() const { return m_computerKeyboardEnabled; }
 		computerKeyboard::Map& getComputerKeyboard() const;
 		bool isStandalone() const;

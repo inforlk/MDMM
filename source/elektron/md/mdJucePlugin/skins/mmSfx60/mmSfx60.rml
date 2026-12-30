@@ -85,7 +85,9 @@
 		<!-- Black LCD/data-entry panel. -->
 
 		<div class="jucePos mmBlackPanel" style="left: 151dp; top: 35dp; width: 670dp; height: 276dp;"/>
+		<div class="jucePos elektronPanelLight mmScreenLight" style="left: 151dp; top: 35dp; width: 670dp; height: 276dp;"/>
 		<div id="lcdArea" class="jucePos mmLcd" style="left: 179dp; top: 128dp; width: 228dp; height: 124dp;"/>
+		<div class="jucePos elektronPanelLight mmLcdGlass" style="left: 179dp; top: 128dp; width: 228dp; height: 124dp;"/>
 		<div class="jucePos juceLabel mmDarkLabel" style="left: 456dp; top: 101dp; width: 50dp; height: 13dp; line-height: 13dp;">LEVEL</div>
 		<knob id="encLevel" class="jucePos juceRotary elektronKnob mmKnob" style="left: 458dp; top: 49dp;"/>
 		<div class="jucePos juceLabel elektronGroupHeading mmDataHeading" style="left: 560dp; top: 101dp; width: 94dp; height: 13dp; line-height: 13dp;">DATA ENTRY</div>
@@ -296,7 +298,7 @@
 		<div class="jucePos elektronPlayIcon mmTransportIcon mmPlayIcon" style="left: 840dp; top: 345dp; width: 14dp; height: 14dp;"/>
 		<div class="jucePos mmTransportIcon mmStopIcon" style="left: 902dp; top: 348dp; width: 8dp; height: 8dp;"/>
 		<div class="jucePos elektronCaptionedKey" style="left: 759dp; top: 377dp;">
-			<button id="btRec" class="juceButton elektronButton elektronKey mmTransport mmRecordButton" isToggle="0"/>
+			<button id="btRec" class="juceButton elektronButton elektronKey elektronKey--red mmTransport mmRecordButton" isToggle="0"/>
 			<div id="altCopy" class="juceLabel elektronButtonCaption elektronSecondary mmAffordance" title="FUNCTION + RECORD: Copy">COPY</div>
 		</div>
 		<div class="jucePos elektronCaptionedKey" style="left: 819dp; top: 377dp;">

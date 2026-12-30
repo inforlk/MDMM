@@ -560,7 +560,7 @@ def validate_core_capacity_check(
         raise RuntimeError("core-capacity check has no plug-in module hashes")
     expected_hashes = {
         name: artifact_hashes[name]
-        for name in ("Gearmulator MD.vst3", "Gearmulator MM.vst3")
+        for name in ("MDMM Machinedrum.vst3", "MDMM Monomachine.vst3")
         if name in artifact_hashes
     }
     if qualified_hashes != expected_hashes:

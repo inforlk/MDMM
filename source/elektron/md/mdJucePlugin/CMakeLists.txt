@@ -68,19 +68,20 @@ set(SOURCES
 set(COMMON_ASSETS
 	"../../../framework/juce/jucePluginData/elektronKnobBlankAtlas.png"
 	"../../../framework/juce/jucePluginData/elektronMasterKnobAtlas.png"
-	"../../../framework/juce/jucePluginData/elektronButtonBevelAtlas.png"
+	"../../../framework/juce/jucePluginData/elektronKeyFaceAtlas.png"
+	"../../../framework/juce/jucePluginData/elektronBoardKeyShadow.png"
 	"../../../framework/juce/jucePluginData/elektronLedLens.png"
-	"../../../framework/juce/jucePluginData/elektronLedLensSoft.png"
+	"../../../framework/juce/jucePluginData/elektronLedGlowAtlas.png"
 	"../../../framework/juce/jucePluginData/elektronPlayTriangle.png"
 	"parameterDescriptions_md.json"
 	"parameterDescriptions_mm.json"
 	"../../../framework/juce/jucePluginData/elektron_panel.rcss"
 	"../../../framework/juce/jucePluginData/elektron_materials.rcss")
 file(GLOB MD_SKIN_ASSETS CONFIGURE_DEPENDS
-	"skins/mdDefault/*.png" "skins/mdDefault/*.rml" "skins/mdDefault/*.rcss"
+	"skins/mdDefault/*.png" "skins/mdDefault/*.jpg" "skins/mdDefault/*.rml" "skins/mdDefault/*.rcss"
 	"skins/mdDefault/*.ttf" "skins/mdDefault/*.lua")
 file(GLOB MM_SKIN_ASSETS CONFIGURE_DEPENDS
-	"skins/mmSfx60/*.png" "skins/mmSfx60/*.rml" "skins/mmSfx60/*.rcss"
+	"skins/mmSfx60/*.png" "skins/mmSfx60/*.jpg" "skins/mmSfx60/*.rml" "skins/mmSfx60/*.rcss"
 	"skins/mmSfx60/*.ttf" "skins/mmSfx60/*.lua")
 
 # The dark panels are the light ones with their own stylesheets on top, so they cannot drift apart.
@@ -116,11 +117,14 @@ if(APPLE)
 	list(APPEND SOURCES mdPanelKeyboard_mac.mm)
 endif()
 
-createJucePlugin(mdJucePlugin "Gearmulator MD" TRUE "Tmdr" mdJucePlugin_BinaryData mdLib)
-createJucePlugin(mmJucePlugin "Gearmulator MM" TRUE "Tmno" mmJucePlugin_BinaryData mdLib)
+set(GEARMULATOR_PLUGIN_IDENTITY "Gearmulator MD")
+createJucePlugin(mdJucePlugin "MDMM Machinedrum" TRUE "Tmdr" mdJucePlugin_BinaryData mdLib)
+set(GEARMULATOR_PLUGIN_IDENTITY "Gearmulator MM")
+createJucePlugin(mmJucePlugin "MDMM Monomachine" TRUE "Tmno" mmJucePlugin_BinaryData mdLib)
+unset(GEARMULATOR_PLUGIN_IDENTITY)
 
-# Hosts list this fork under its own name. They find a plug-in in a project by its IDs, which stay the same, as do the
-# file names. The standalone keeps the old name, as it names the file with its settings and memory.
+# Hosts list the plug-ins by the name of their files. They find one in a project by its IDs, which stay the same. The
+# standalone keeps the old name inside, as it names the file with its settings and memory; the editor titles its window.
 function(setHostName _target _name)
 	get_target_property(definitions ${_target} INTERFACE_COMPILE_DEFINITIONS)
 	set(name "$<TARGET_PROPERTY:${_target},JUCE_PLUGIN_NAME>")
@@ -138,8 +142,8 @@ function(setHostName _target _name)
 		definitions "${definitions}")
 	set_target_properties(${_target} PROPERTIES INTERFACE_COMPILE_DEFINITIONS "${definitions}")
 endfunction()
-setHostName(mdJucePlugin "MDMM-Metcha Machinedrum")
-setHostName(mmJucePlugin "MDMM-Metcha Monomachine")
+setHostName(mdJucePlugin "MDMM Machinedrum")
+setHostName(mmJucePlugin "MDMM Monomachine")
 
 # MD/MM expose an optional stereo input to plug-in hosts. Starting the
 # standalone with that input active makes CoreAudio combine the built-in input

@@ -157,7 +157,9 @@
 		<!-- Center black display module. -->
 
 		<div class="jucePos mdScreenPanel" style="left: 332dp; top: 36dp; width: 323dp; height: 275dp;"/>
+		<div class="jucePos elektronPanelLight mdScreenLight" style="left: 332dp; top: 36dp; width: 323dp; height: 275dp;"/>
 		<div id="lcdArea" class="jucePos mdLcd" style="left: 380dp; top: 127dp; width: 228dp; height: 124dp;"/>
+		<div class="jucePos elektronPanelLight mdLcdGlass" style="left: 380dp; top: 127dp; width: 228dp; height: 124dp;"/>
 
 		<!-- The recessed display is joined to the black fascia by four printed rails. -->
 
@@ -304,7 +306,7 @@
 		<div class="jucePos mdTransportIcon mdStopIcon" style="left: 845dp; top: 358dp; width: 8dp; height: 8dp;"/>
 		<div id="ledRecord" class="jucePos elektronLed mdTempoLed" style="left: 688dp; top: 387dp;"/>
 		<div class="jucePos elektronCaptionedKey" style="left: 704dp; top: 377dp;">
-			<button id="btRec" class="juceButton elektronButton elektronKey mdRecord" isToggle="0"/>
+			<button id="btRec" class="juceButton elektronButton elektronKey elektronKey--red mdRecord" isToggle="0"/>
 			<div id="altCopy" class="juceLabel elektronButtonCaption elektronSecondary mdAffordance" title="FUNCTION + RECORD: Copy">COPY</div>
 		</div>
 		<div class="jucePos elektronCaptionedKey" style="left: 765dp; top: 377dp;">

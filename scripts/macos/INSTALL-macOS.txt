@@ -1,4 +1,4 @@
-Gearmulator MD/MM for macOS
+MDMM Machinedrum/Monomachine for macOS
 ===========================
 
 This alpha is ad-hoc signed and is not notarized by Apple. macOS may quarantine
@@ -25,7 +25,7 @@ Installation
 6. Restart your DAW or ask it to rescan plug-ins.
 
 Run the setup command again whenever you install an updated download. The
-command only clears extended attributes from the Gearmulator MD/MM bundles in
+command only clears extended attributes from the MDMM Machinedrum/Monomachine bundles in
 the extracted folder; it does not copy or delete plug-ins.
 
 Firmware is not included. If no supported firmware image is found, the

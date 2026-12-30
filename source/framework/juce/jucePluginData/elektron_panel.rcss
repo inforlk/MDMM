@@ -125,6 +125,11 @@
 	height: 15dp;
 }
 
+.elektronTempoRow > .elektronLed, .elektronStatusItem > .elektronLed
+{
+	position: relative;
+}
+
 .elektronTempoRow > .elektronLed
 {
 	flex-grow: 0;
@@ -216,6 +221,40 @@
 {
 	background-color: #d05f3d;
 	color: #21170f;
+}
+
+/* The keys to the views that cover the panel, in the strip of port names, with their own name printed above. */
+.elektronBoardButton
+{
+	cursor: pointer;
+	height: 32dp;
+	position: absolute;
+	top: 3dp;
+	width: 60dp;
+}
+
+.elektronBoardButton > .elektronBoardLabel
+{
+	height: 13dp;
+	left: 0dp;
+	line-height: 13dp;
+	top: 0dp;
+	width: 60dp;
+}
+
+.elektronBoardButton > .elektronBoardKey
+{
+	box-sizing: border-box;
+	height: 15dp;
+	left: 8dp;
+	position: absolute;
+	top: 14dp;
+	width: 44dp;
+}
+
+.elektronBoardButton:hover > .elektronBoardKey
+{
+	background-color: #4b4e48;
 }
 
 /* RECORD is red even when idle. A pale face and dark border distinguish

@@ -13,6 +13,7 @@ body
 {
 	background-color: #d4d5d0;
 	border: 2dp #74756f;
+	decorator: image(mmPanel.jpg fill);
 }
 
 .mmLowerBracket, .mmTrigBracket, .mmTrigBracketDot
@@ -322,7 +323,6 @@ body
 /* The MM's step LEDs use clear lenses: unlit they read pale grey, not red. */
 .mmStepLed
 {
-	decorator: image(elektronLedLensSoft.png contain center);
 	image-color: #9ba192;
 }
 
@@ -375,7 +375,7 @@ body
 	image-color: #8b8d86;
 }
 
-.mmModeDot, .mmScaleDot
+.mmModeDot, .mmScaleDot, .mmBankIndicator
 {
 	image-color: #726b58;
 }
@@ -383,18 +383,6 @@ body
 .mmBankLetterRule
 {
 	background-color: #74756f;
-}
-
-.mmBankIndicator
-{
-	decorator: image(mmBankLed.png contain center);
-	image-color: #ffffff;
-}
-
-.mmBankIndicator.lit
-{
-	decorator: image(mmBankLedLit.png contain center);
-	image-color: #ffffff;
 }
 
 .mmTrig
@@ -430,4 +418,14 @@ body
 	background-color: #7b4035;
 	border-color: #7b4035;
 	color: #f0eee7;
+}
+
+.mmScreenLight
+{
+	decorator: image(mmScreenLight.png fill);
+}
+
+.mmLcdGlass
+{
+	decorator: image(mmLcdGlass.png fill);
 }

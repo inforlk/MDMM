@@ -376,7 +376,7 @@ namespace mdJucePlugin
 		_result.clear();
 		if(m_model != md::MachineModel::Monomachine)
 		{
-			_result = "Storage images are only supported by Gearmulator MM";
+			_result = "Storage images are only supported by the Monomachine";
 			return false;
 		}
 
@@ -526,7 +526,7 @@ namespace mdJucePlugin
 		_result.clear();
 		if(m_model != md::MachineModel::Machinedrum)
 		{
-			_result = "+Drive operations are only supported by Gearmulator MD";
+			_result = "+Drive operations are only supported by the Machinedrum";
 			return false;
 		}
 		if(_replacement && (_replacement->size() > md::g_plusDriveMaxSerializedBytes
@@ -652,7 +652,7 @@ namespace mdJucePlugin
 		_result.clear();
 		if(m_model != md::MachineModel::Machinedrum)
 		{
-			_result = "+Drive images are only supported by Gearmulator MD";
+			_result = "+Drive images are only supported by the Machinedrum";
 			return false;
 		}
 		std::unique_lock operationLock(m_storageLoadMutex, std::try_to_lock);
@@ -1439,7 +1439,7 @@ namespace mdJucePlugin
 		if(getActiveEditor())
 			juce::NativeMessageBox::showMessageBoxAsync(
 				juce::MessageBoxIconType::WarningIcon,
-				std::string(productName(m_model)) + " state restore", _error);
+				std::string("MDMM ") + baseDataFolderName(m_model) + " state restore", _error);
 	}
 
 	void AudioPluginAudioProcessor::recordStandaloneStartupDiagnostics()
@@ -1538,7 +1538,7 @@ namespace mdJucePlugin
 		auto d = std::make_unique<md::Device>(params, m_initialPatchRam);
 		if(!d->isValid())
 			throw synthLib::DeviceException(synthLib::DeviceError::FirmwareMissing,
-				std::string("A ") + productName(m_model) +
+				std::string("A ") + baseDataFolderName(m_model) +
 				" firmware file (8 MB .bin, or the .syx of its latest OS) is required, but was not found.\n\n"
 				"Do NOT discuss firmware or ROMs in Discord. "
 				"Do not request or share files or download links, "

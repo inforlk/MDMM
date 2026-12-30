@@ -159,7 +159,13 @@ macro(createJucePlugin targetName productName isSynth plugin4CC binaryDataProjec
 		string(SUBSTRING "${plugin4CC}" 1 3 gmPlugin4CCTail)
 		set(gmPlugin4CC "Z${gmPlugin4CCTail}")
 	endif()
-	string(REPLACE " " "" productNameIdentifier "${gmProductName}")
+	# A plug-in whose files get another name keeps being the same to hosts and to its own settings by the name it had,
+	# which GEARMULATOR_PLUGIN_IDENTITY gives.
+	set(gmIdentity "${gmProductName}")
+	if(GEARMULATOR_PLUGIN_IDENTITY)
+		string(REPLACE "${productName}" "${GEARMULATOR_PLUGIN_IDENTITY}" gmIdentity "${gmProductName}")
+	endif()
+	string(REPLACE " " "" productNameIdentifier "${gmIdentity}")
 	juce_add_plugin(${targetName}
 		# VERSION ...                                     # Set this if the plugin version is different to the project version
 		# ICON_BIG ...                                    # ICON_* arguments specify a path to an image file to use as an icon for the Standalone
@@ -180,6 +186,7 @@ macro(createJucePlugin targetName productName isSynth plugin4CC binaryDataProjec
 		                                                  # GarageBand 10.3 requires the first letter to be upper-case, and the remaining letters to be lower-case
 		FORMATS ${juce_formats}                           # The formats to build. Other valid formats are: AAX Unity VST AU AUv3 LV2
 		PRODUCT_NAME ${gmProductName}                       # The name of the final executable, which can differ from the target name
+		PLUGIN_NAME ${gmIdentity}
 		VST3_AUTO_MANIFEST ${TUS_CAN_RUN_BUILT_BINARIES}  # While generating a moduleinfo.json is nice, Juce does not properly package using cpack on Win/Linux
 		                                                  # and completely fails on Linux if we change the suffix to .vst3, so we skip that completely for now
 		                                                  # Writing it loads the plugin just built, a cross build goes without
