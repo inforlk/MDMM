@@ -59,6 +59,7 @@ namespace
 	constexpr uint32_t g_vectors = 0x200000;
 	constexpr uint32_t g_handler = 0x200800;
 	constexpr uint32_t g_sram = 0x1000000;
+	constexpr uint32_t g_ramEnd = 0x300000;
 	constexpr uint16_t g_idle = 0x60fe;
 
 	class Program
@@ -435,7 +436,7 @@ int main(const int _argc, char** _argv)
 		Access::interpretOnly(*b);
 		if(Access::jit(*a))
 			Access::jit(*a)->setThreshold(0);
-		// Nothing listens there, but a program may write to it
+		// Nothing is there, but a program may write to it or read from it
 		for(auto* c : {a.get(), b.get()})
 		{
 			for(auto* port : {&c->getHdi08Dsp1(), &c->getHdi08Dsp2()})
@@ -443,6 +444,7 @@ int main(const int _argc, char** _argv)
 				port->setWriteTxCallback([](uint32_t) {});
 				port->setWriteIrqCallback([](uint8_t) {});
 				port->setInitHdi08Callback([] {});
+				port->setRxEmptyCallback([](bool) {});
 			}
 		}
 	};
@@ -491,7 +493,7 @@ int main(const int _argc, char** _argv)
 			else if(i != 15 && !program.pick(12))
 				registers[i] = 0x20000000 + g_data - 0x200000 + (program.pick(0x200) & ~1u);	// an alias
 			else if(i != 15 && !program.pick(20))
-				registers[i] = 0x2ffff0 + program.pick(0x20);									// RAM ends here
+				registers[i] = g_ramEnd - 0x10 + program.pick(0x20);
 		}
 		const auto fill = static_cast<uint32_t>(random());
 
@@ -507,6 +509,8 @@ int main(const int _argc, char** _argv)
 			}
 			for(uint32_t i = 0; i < 0x400; i += 4)
 				write(*c, g_sram + i, fill ^ (i * 0x01010101));
+			for(uint32_t i = 0x200; i > 0; i -= 4)
+				write(*c, g_ramEnd - i, fill ^ (i * 0x01010101));
 			for(size_t i = 0; i < words.size(); ++i)
 				c->write16(g_code + static_cast<uint32_t>(i * 2), words[i]);
 			auto& cpu = *c->getCpuState();
