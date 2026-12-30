@@ -1,6 +1,6 @@
 [submodule "source/cpu/dsp56300"]
 	path = source/cpu/dsp56300
-	url = https://github.com/inforlk/MDMM-Metcha.git
+	url = https://github.com/inforlk/MDMM.git
 [submodule "source/3rdparty/JUCE"]
 	path = source/3rdparty/JUCE
 	url = https://github.com/joelanders/JUCE-md-mm.git
