@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "mdbootplay.h"
 #include "mdhardware.h"
 #include "mdrambridge.h"
 #include "mdsyseximport.h"
@@ -130,6 +131,8 @@ namespace md
 		// Boots this machine from _state instead of factory memory. Only for a Device that no
 		// host or audio thread uses yet. The machine is left as it was if this returns false.
 		bool applyStartupState(const std::vector<uint8_t>& _state, std::string& _error);
+		// The same for a machine that had to finish its first-run initialization before it could take one.
+		bool commitStartupState(PreparedState& _prepared);
 		bool commitDeferredStateRestore(PreparedState& _prepared, uint64_t _generation);
 		bool rejectDeferredStateRestore(uint64_t _generation, std::string _error);
 		ProjectStateRestoreStatus projectStateRestoreStatus() const { return m_restoreStatus; }
@@ -202,7 +205,7 @@ namespace md
 		// replacement is prepared. It is intentionally ephemeral across the reboot.
 		bool sendPanelEvent(uint8_t _command, uint8_t _argument)
 		{
-			return m_hardware->trySendPanelEvent(_command, _argument);
+			return m_hardware->trySendPanelEvent(_command, m_bootPlay.filter(_command, _argument));
 		}
 		PanelInputQueueStatus getPanelInputStatus() const
 		{
@@ -305,5 +308,6 @@ namespace md
 		bool m_sysexPendingCancelled = false;
 		uint64_t m_deferredStateGeneration = 0;
 		std::shared_ptr<RamBridge> m_ramBridge = std::make_shared<RamBridge>(m_model);
+		BootPlay m_bootPlay{m_model};
 	};
 }

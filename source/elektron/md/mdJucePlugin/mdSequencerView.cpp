@@ -1,5 +1,6 @@
 #include "mdSequencerView.h"
 
+#include "mdBoardStyle.h"
 #include "mdPatternMidi.h"
 
 #include "juceRmlUi/rmlDragData.h"
@@ -18,33 +19,16 @@
 
 namespace mdJucePlugin
 {
+	using namespace board;
+
 	namespace
 	{
 		using Model = SequencerModel;
 		using HitKind = SequencerModel::HitKind;
 
-		juce::Colour rgb(const uint32_t _rgb, const float _alpha = 1.0f)
-		{
-			return juce::Colour(0xff000000 | _rgb).withAlpha(_alpha);
-		}
-
-		juce::String utf8(const std::string& _s)
-		{
-			return juce::String::fromUTF8(_s.c_str());
-		}
-
 		juce::Rectangle<float> rect(const Model::Rect& _r)
 		{
 			return {_r.x, _r.y, _r.w, _r.h};
-		}
-
-		void text(juce::Graphics& _g, const std::string& _text, const juce::Rectangle<float> _area, const float _size,
-			const juce::Colour _colour, const juce::Justification _just = juce::Justification::centredLeft,
-			const bool _bold = false)
-		{
-			_g.setColour(_colour);
-			_g.setFont(juce::Font(_size, _bold ? juce::Font::bold : juce::Font::plain));
-			_g.drawText(utf8(_text), _area, _just, true);
 		}
 
 		enum class Align
@@ -151,22 +135,11 @@ namespace mdJucePlugin
 			_g.strokePath(p, juce::PathStrokeType(1.5f));
 		}
 
-		// A size the skin gave the body, in dp: its own property where it is in dp, else its laid-out size.
-		float bodyDp(Rml::Element& _body, const Rml::PropertyId _id)
-		{
-			if(const auto* p = _body.GetLocalProperty(_id); p && p->unit == Rml::Unit::DP)
-				return p->Get<float>(_body.GetCoreInstance());
-			const auto* context = _body.GetContext();
-			const auto ratio = context ? context->GetDensityIndependentPixelRatio() : 1.0f;
-			const auto size = _body.GetBox().GetSize(Rml::BoxArea::Content);
-			return (_id == Rml::PropertyId::Width ? size.x : size.y) / std::max(ratio, 0.01f);
-		}
-
 		bool sameContent(const md::RamPatternView& _a, const md::RamPatternView& _b)
 		{
 			if(_a.pattern != _b.pattern || _a.length != _b.length || _a.trigs != _b.trigs || _a.notes != _b.notes
 				|| _a.rowCount != _b.rowCount || _a.kit.name != _b.kit.name || _a.kit.machines != _b.kit.machines
-				|| _a.kit.params != _b.kit.params || _a.mutes != _b.mutes || _a.flags != _b.flags
+				|| _a.kit.params != _b.kit.params || _a.kit.levels != _b.kit.levels || _a.mutes != _b.mutes || _a.flags != _b.flags
 				|| _a.flagsAll != _b.flagsAll || _a.flagsAllOn != _b.flagsAllOn || _a.accentAmount != _b.accentAmount
 				|| _a.swing != _b.swing || _a.tempoMultiplier != _b.tempoMultiplier || _a.scale != _b.scale
 				|| _a.mmTrigs != _b.mmTrigs || _a.tempo != _b.tempo)
@@ -186,47 +159,6 @@ namespace mdJucePlugin
 		// RmlUi's wheel unit, in pixels.
 		constexpr float g_wheelUnit = 80.0f;
 
-		// The mockups' palette.
-		constexpr uint32_t g_bar = 0x212429;
-		constexpr uint32_t g_timeline = 0x111315;
-		// Grounds: trig rows lightest, lanes a step darker under them, each in two shades that alternate every four steps;
-		// a lane's ground runs on under its slider.
-		constexpr uint32_t g_rowA = 0x282b31;
-		constexpr uint32_t g_rowB = 0x222529;
-		constexpr uint32_t g_laneA = 0x1e2024;
-		constexpr uint32_t g_laneB = 0x18191d;
-		constexpr uint32_t g_laneGround = 0x16171a;
-		constexpr uint32_t g_column = 0x16181b;
-		constexpr uint32_t g_edge = 0x0b0c0e;
-		constexpr uint32_t g_laneEdge = 0x0f1012;	// between a track's row and its lanes, and between lanes
-		constexpr uint32_t g_button = 0x2d3137;
-		constexpr uint32_t g_well = 0x17191c;
-		constexpr uint32_t g_tabOn = 0x34383f;
-		constexpr uint32_t g_bright = 0xe4e7eb;
-		constexpr uint32_t g_text = 0xd9dde2;
-		constexpr uint32_t g_soft = 0xc3c9d1;
-		constexpr uint32_t g_label = 0x9aa2ad;
-		constexpr uint32_t g_caption = 0x848c97;
-		constexpr uint32_t g_dim = 0x6b727c;
-		constexpr uint32_t g_faint = 0x5b626c;
-		constexpr uint32_t g_off = 0x4a5059;
-		constexpr uint32_t g_grey = 0x8d949e;
-		constexpr uint32_t g_full = 0xd9776e;
-		constexpr uint32_t g_sliderWell = 0x25282d;
-		constexpr uint32_t g_sliderWellHot = 0x2b2e34;
-		constexpr uint32_t g_sliderFill = 0x3d424a;
-		constexpr uint32_t g_sliderFillHot = 0x484e57;
-		constexpr uint32_t g_white = 0xf1f3f5;
-		constexpr uint32_t g_menu = 0x23262b;
-		constexpr uint32_t g_menuEdge = 0x30343b;
-		constexpr uint32_t g_menuHover = 0x2a2e34;
-		constexpr uint32_t g_toggleOn = 0x3a3f47;
-		constexpr uint32_t g_scrollTrack = 0x1f2226;
-		constexpr uint32_t g_muteOn = 0xd0a23e;
-		constexpr uint32_t g_soloOn = 0x5d9fd8;
-		constexpr uint32_t g_onText = 0x16181b;
-		constexpr uint32_t g_launchOn = 0x63c46e;	// the machine plays the pattern
-		constexpr uint32_t g_patternCell = 0x1c1f23;
 		// A cued pattern's triangle blinks at this, and while stopped the cue is dropped after the timeout: the
 		// machine takes a pattern at once then.
 		constexpr double g_blinkMilliseconds = 300.0;
@@ -318,42 +250,13 @@ namespace mdJucePlugin
 		// Undo and redo keys reach the document, as nothing on the board takes the focus.
 		juceRmlUi::EventListener::Add(doc, Rml::EventId::Keydown, [this](Rml::Event& _e) { onKeyDown(_e); });
 
-		// The way back from the panel: a button in the strip of port names along its top, between MIDI THRU and DC
-		// IN, drawn as the board's own buttons are.
-		const auto md = _model == md::MachineModel::Machinedrum;
-		auto button = doc->CreateElement("div");
-		button->SetId("sequencerBoardButton");
-		button->SetProperty(Rml::PropertyId::Position, Rml::Style::Position::Absolute);
-		button->SetProperty(Rml::PropertyId::Left, Rml::Property(md ? 871.0f : 843.0f, Rml::Unit::DP));
-		button->SetProperty(Rml::PropertyId::Top, Rml::Property(7.0f, Rml::Unit::DP));
-		button->SetProperty(Rml::PropertyId::Width, Rml::Property(60.0f, Rml::Unit::DP));
-		button->SetProperty(Rml::PropertyId::Height, Rml::Property(22.0f, Rml::Unit::DP));
-		button->SetProperty(Rml::PropertyId::ZIndex, Rml::Property(99.0f, Rml::Unit::NUMBER));
-		button->SetProperty(Rml::PropertyId::Display, Rml::Style::Display::None);
-		m_openButton = m_body.AppendChild(std::move(button));
-		m_openCanvas = juceRmlUi::ElemCanvas::create(m_openButton);
-		m_openCanvas->setClearEveryFrame(true);
-		m_openCanvas->setRepaintGraphicsCallback([this](const juce::Image&, juce::Graphics& _g)
+		// The way back from the panel, between MIDI THRU and DC IN.
+		m_openButton = std::make_unique<BoardButton>(m_body, "sequencerBoardButton", "Pattern",
+			_model == md::MachineModel::Machinedrum ? 871.0f : 843.0f, 60.0f, [this]
 		{
-			paintOpenButton(_g);
-		});
-		juceRmlUi::EventListener::Add(m_openCanvas, Rml::EventId::Mousedown, [this](Rml::Event& _e)
-		{
-			if(juceRmlUi::helper::getMouseButton(_e) != juceRmlUi::MouseButton::Left
-				|| juceRmlUi::helper::isContextMenu(_e))
-				return;
-			_e.StopPropagation();
-			m_openHot = false;
 			if(m_openBoard)
 				m_openBoard();
 		});
-		const auto hot = [this](const bool _hot)
-		{
-			m_openHot = _hot;
-			m_openCanvas->repaint();
-		};
-		juceRmlUi::EventListener::Add(m_openCanvas, Rml::EventId::Mouseover, [hot](Rml::Event&) { hot(true); });
-		juceRmlUi::EventListener::Add(m_openCanvas, Rml::EventId::Mouseout, [hot](Rml::Event&) { hot(false); });
 	}
 
 	SequencerView::~SequencerView()
@@ -372,7 +275,8 @@ namespace mdJucePlugin
 		}
 		m_open = _open;
 		const auto bridge = m_bridge.lock();
-		showOpenButton(!_open && bridge && bridge->isAvailable());
+		if(m_openButton)
+			m_openButton->show(!_open && bridge && bridge->isAvailable());
 		if(m_board)
 		{
 			if(_open)
@@ -381,7 +285,26 @@ namespace mdJucePlugin
 				m_board->SetProperty(Rml::PropertyId::Display, Rml::Style::Display::None);
 		}
 		if(const auto bridge = m_bridge.lock())
-			bridge->watchPattern(_open ? m_model.watchedPattern() : md::RamBridge::g_watchNone);
+			bridge->watchPattern(_open || m_followed ? m_model.watchedPattern() : md::RamBridge::g_watchNone);
+		repaint();
+	}
+
+	void SequencerView::follow(Followed _followed)
+	{
+		m_followed = std::move(_followed);
+		if(const auto bridge = m_bridge.lock())
+			bridge->watchPattern(m_open || m_followed ? m_model.watchedPattern() : md::RamBridge::g_watchNone);
+	}
+
+	void SequencerView::clickMute(const int _track)
+	{
+		m_model.clickMute(_track);
+		repaint();
+	}
+
+	void SequencerView::clickSolo(const int _track, const bool _add)
+	{
+		m_model.clickSolo(_track, _add);
 		repaint();
 	}
 
@@ -395,8 +318,9 @@ namespace mdJucePlugin
 	void SequencerView::tick(const std::shared_ptr<md::RamBridge>& _bridge, const double _nowMilliseconds)
 	{
 		m_bridge = _bridge;
-		showOpenButton(!m_open && _bridge && _bridge->isAvailable());
-		if(!m_open || !_bridge)
+		if(m_openButton)
+			m_openButton->show(!m_open && _bridge && _bridge->isAvailable());
+		if((!m_open && !m_followed) || !_bridge)
 			return;
 
 		bool changed = false;
@@ -463,6 +387,8 @@ namespace mdJucePlugin
 
 	void SequencerView::repaint()
 	{
+		if(m_followed)
+			m_followed();
 		if(!m_canvas || !m_open)
 			return;
 		m_canvas->repaint();
@@ -1312,35 +1238,6 @@ namespace mdJucePlugin
 		const auto lit = m.lit(_track, _param) || m.menuLit(_track);
 		text(_g, m.label(_track, _param), inner.withWidth(std::max(0.0f, room)), nameSize,
 			rgb(lit || _hot ? g_bright : g_label));
-	}
-
-	void SequencerView::paintOpenButton(juce::Graphics& _g) const
-	{
-		if(!m_openCanvas)
-			return;
-		const auto size = m_openCanvas->GetBox().GetSize(Rml::BoxArea::Content);
-		if(size.x <= 0)
-			return;
-		juce::Graphics::ScopedSaveState state(_g);
-		_g.addTransform(juce::AffineTransform::scale(size.x / 60.0f));
-		const juce::Rectangle<float> r(0.0f, 0.0f, 60.0f, 22.0f);
-		_g.setColour(rgb(m_openHot ? g_tabOn : g_button));
-		_g.fillRoundedRectangle(r, 4.0f);
-		text(_g, "Pattern", r, 12.5f, rgb(g_bright), juce::Justification::centred);
-	}
-
-	void SequencerView::showOpenButton(const bool _show)
-	{
-		if(!m_openButton || _show == m_openShown)
-			return;
-		m_openShown = _show;
-		m_openHot = false;
-		if(_show)
-			m_openButton->RemoveProperty(Rml::PropertyId::Display);
-		else
-			m_openButton->SetProperty(Rml::PropertyId::Display, Rml::Style::Display::None);
-		if(m_openCanvas)
-			m_openCanvas->repaint();
 	}
 
 	void SequencerView::paintMenu(juce::Graphics& _g) const

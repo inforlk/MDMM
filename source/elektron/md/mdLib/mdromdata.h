@@ -11,7 +11,7 @@ namespace md
 	{
 	public:
 		static constexpr uint32_t MySize = Size;
-		RomData();
+		RomData() = default;
 		RomData(const std::string& _filename);
 		RomData(const std::vector<uint8_t>& _data, const std::string& _filename);
 

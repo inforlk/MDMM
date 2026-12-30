@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -14,6 +15,7 @@
 #include "mdfrontpanel.h"
 #include "mdhostaudioqueue.h"
 #include "mdmc.h"
+#include "mdmeters.h"
 #include "mdpanel.h"
 #include "mdrealtimemidiqueue.h"
 #include "mdrom.h"
@@ -85,6 +87,8 @@ namespace md
 				&& m_uc.isMidiReceiveReady();
 		}
 		uint64_t firmwareFingerprint() const { return m_firmwareFingerprint; }
+		// Where to put the tracks' levels, if anybody wants them. Same thread as processAudio.
+		void setMeters(Meters* _meters) { m_meters = _meters; }
 		bool supportsRamRecordingMode() const
 		{
 			return m_model == MachineModel::Machinedrum
@@ -227,6 +231,8 @@ namespace md
 		// catch-up at every host access). Drains the codec output ring so the mixer never blocks.
 		// processAudio retains the drained frames; headless callers discard them.
 		void advance(uint32_t _machineFrames);
+		// Host frames the machine still has to run, see renderBootPaced().
+		uint32_t hostFramesBehind() const { return m_bootPace.waitingFrames; }
 
 		// Advance DSP _dspIndex to the UC's current machine-time position
 		// before a host (HI08) access. Called from the DSP-side HI08
@@ -419,6 +425,27 @@ namespace md
 		std::atomic<uint64_t> m_schedHostAudioUnderflow{0};
 		bool     m_schedHostAudioActive = false;	// retain drained frames for a host callback
 		HostAudioOutputStream m_schedHostAudioStream;	// whether the codec stream plays, see mdhostaudioqueue.h
+		// Host blocks a booting machine has not finished yet, oldest first. The first may be under way.
+		struct BootPace
+		{
+			std::array<uint32_t, 128> blocks{};
+			size_t first = 0;
+			size_t count = 0;
+			bool started = false;
+			uint32_t waitingFrames = 0;	// of the blocks that are not under way
+			std::chrono::steady_clock::time_point deadline;
+			bool mayStop = false;		// the deadline counts
+			uint32_t sliceDsp = 0;		// 1, 2: the DSP whose slice stopped at the deadline
+			uint64_t sliceStop = 0;		// where that slice ends
+			uint32_t allowance = 8192;	// waitingFrames may be this many
+		} m_bootPace;
+		bool renderBootPaced(uint32_t _frames);
+		bool bootPaceExpired() const;
+		void runDspSlice(uint32_t _dsp, uint64_t _stopCycle);
+		void beginAdvance(uint32_t _machineFrames);
+		void endAdvance();
+		void clearAudioOutputs(uint32_t _frames);
+		template<typename Advance> void renderCodecOutput(uint32_t _frames, Advance&& _advance);
 		bool     m_schedBoundedJit = true;		// cycle-bounded DSP background slices
 		std::array<RealtimeHostAudioInputTimeline, 2> m_hostAudioInput;
 		std::array<int64_t, 2> m_hostAudioInputClockOrigin{};
@@ -526,6 +553,9 @@ namespace md
 		uint64_t mmProducerCycleAtMixerNow();
 		bool     m_schedDspOriginLatched[2] = { false, false };	// [0]=mixer/DSP1, [1]=producer/DSP2
 		double   m_schedDspOriginFrame [2]  = { 0.0, 0.0 };		// machine-frame at runnable transition
+		void readMeters();
+		Meters* m_meters = nullptr;
+		uint64_t m_metersBlock = 0;		// the block the levels were read in last
 		uint64_t m_schedDspOriginCycles[2]  = { 0, 0 };			// getCycles() at that transition
 		uint64_t m_schedDspOriginUcCycles[2] = { 0, 0 };		// exact host clock at that transition
 		std::atomic<bool> m_schedulerHostPumpDirty{true};

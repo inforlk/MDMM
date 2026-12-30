@@ -4,14 +4,8 @@
 
 #include "baseLib/filesystem.h"
 
-#include "synthLib/os.h"
-
 namespace md
 {
-	template <uint32_t Size> RomData<Size>::RomData() : RomData(synthLib::findROM(MySize, MySize))
-	{
-	}
-
 	template <uint32_t Size> RomData<Size>::RomData(const std::string& _filename)
 	{
 		if(_filename.empty())

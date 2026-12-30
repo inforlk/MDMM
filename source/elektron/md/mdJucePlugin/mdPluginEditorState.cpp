@@ -302,6 +302,8 @@ namespace mdJucePlugin
 
 		_menu.addEntry("Pattern view (preview)", editor->isSequencerViewAvailable(), editor->isSequencerViewOpen(),
 			[editor] { editor->setSequencerViewOpen(!editor->isSequencerViewOpen()); });
+		_menu.addEntry("Mixer", editor->isSequencerViewAvailable(), editor->isMixerViewOpen(),
+			[editor] { editor->setMixerViewOpen(!editor->isMixerViewOpen()); });
 
 		const bool active = editor->isUserSysexTransferActive();
 		if(editor->canResumeUserSysexTransfer())

@@ -11,6 +11,7 @@ set(DATASOURCES
 	check.png
 	check_small.png
 	chevron_right.png
+	chevron_right_small.png
 	circle.png
 	circle_border.png
 	link.png

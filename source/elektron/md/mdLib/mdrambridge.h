@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "mdmeters.h"
 #include "mdtypes.h"
 
 namespace md
@@ -79,6 +80,8 @@ namespace md
 		uint32_t currentGlobal, globalTempoIn, globalStride;
 		uint32_t globalBaseChannel;	// MIDI BASE CHANNEL in the first of them, zero-based, above 15 for none
 		uint32_t currentTrack;	// the track the panel edits
+		uint32_t kitLevels;	// a byte per track
+		uint32_t screen, mainScreen;	// 32 bits that turn to mainScreen when the boot screens end and keys count
 	};
 
 	// The trig masks beside the plain trigs. The MM has no accent.
@@ -134,6 +137,7 @@ namespace md
 		std::array<char, 17> name{};
 		std::array<uint16_t, 16> machines{};
 		std::array<std::array<uint8_t, 64>, 16> params{};	// by lock parameter number; 0xff where the kit has none
+		std::array<uint8_t, 16> levels{};	// the tracks' LEVEL; 0xff where there is no track
 	};
 
 	struct RamPatternView
@@ -292,6 +296,9 @@ namespace md
 		// pending) queued edits are kept and nothing is published.
 		void service(RamBridgeMemory& _mem, uint64_t _firmware, bool _ready);
 
+		// The tracks' levels, measured by the hardware the device runs.
+		Meters& meters() { return m_meters; }
+
 		// Any thread.
 		// False until the first block, and whenever the running image is not the one this map was made on.
 		bool isAvailable() const { return m_available.load(std::memory_order_relaxed); }
@@ -325,6 +332,7 @@ namespace md
 		void readFields(RamBridgeMemory& _mem, int _pattern, RamPatternView& _out) const;
 
 		const RamBridgeLayout& m_layout;
+		Meters m_meters;
 		std::array<RamEdit, g_queueSize> m_queue{};
 		std::atomic<uint32_t> m_head{0};
 		std::atomic<uint32_t> m_tail{0};

@@ -1318,22 +1318,108 @@ namespace md
 
 	void Hardware::processAudio(const uint32_t _frames, const uint32_t _latency)
 	{
-		m_midiOutputNativeOrigin.store(static_cast<uint64_t>(m_schedFramesTotal), std::memory_order_relaxed);
 		ensureBufferSize(_frames);
 		setHostAudioInputLatency(_latency);
+		if(renderBootPaced(_frames))
+			return;
 
-		// During a real host callback retain the frames that the scheduler drains
-		// immediately, then copy them into the plug-in's six output channels.
+		m_midiOutputNativeOrigin.store(static_cast<uint64_t>(m_schedFramesTotal), std::memory_order_relaxed);
+		clearAudioOutputs(_frames);
+		renderCodecOutput(_frames, [this](const uint32_t _chunk)
+		{
+			queueHostAudioInput(_chunk);
+			advance(_chunk);
+		});
+	}
+
+	void Hardware::clearAudioOutputs(const uint32_t _frames)
+	{
 		for(auto& output : m_audioOutputs)
 			std::fill_n(output.data(), _frames, dsp56k::TWord(0));
+	}
 
+	// When the DSPs start, hundreds of pieces of their program are compiled within a millisecond of machine time.
+	// In one host block that takes several times the block's length, and every other plug-in of the host pauses
+	// with it. Until the firmware is ready, the machine therefore stops after a share of the block's length, the
+	// host gets silence, as it does from a booting machine anyway, and the following blocks catch up. The machine
+	// itself runs exactly the same steps as without this, so nothing depends on how fast the computer is.
+	bool Hardware::renderBootPaced(const uint32_t _frames)
+	{
+		constexpr double share = 0.7;
+		constexpr uint32_t maxBlock = 4096;	// renders in one chunk
+
+		auto& pace = m_bootPace;
+		const bool ready = isFirmwareMidiReady();
+		if(ready && !pace.count)
+			return false;
+		const bool pacing = _frames <= maxBlock && pace.count < pace.blocks.size();
+
+		using Clock = std::chrono::steady_clock;
+		pace.deadline = Clock::now() + std::chrono::duration_cast<Clock::duration>(
+			std::chrono::duration<double>(share * _frames / static_cast<double>(g_samplerate)));
+
+		if(pacing)
+		{
+			pace.blocks[(pace.first + pace.count++) % pace.blocks.size()] = _frames;
+			pace.waitingFrames += _frames;
+		}
+		// Once the firmware is ready, a computer that cannot keep up gets less and less time to do so.
+		if(ready)
+			pace.allowance -= std::min(pace.allowance, std::max(1u, _frames / 8));
+		// Delayed blocks read a disconnected input: silence that is no underflow.
+		const auto input = m_hostAudioInputSource;
+		m_hostAudioInputSource.fill(nullptr);
+		m_schedHostAudioActive = true;
+		while(pace.count)
+		{
+			const auto frames = pace.blocks[pace.first];
+			if(!pace.started)
+			{
+				pace.started = true;
+				pace.waitingFrames -= frames;
+				m_midiOutputNativeOrigin.store(static_cast<uint64_t>(m_schedFramesTotal), std::memory_order_relaxed);
+				// Without a delay this is the block the host has input for now; input for the others is gone.
+				if(pacing && pace.count == 1)
+				{
+					m_hostAudioInputSource = input;
+					queueHostAudioInput(frames);
+				}
+				beginAdvance(frames);
+			}
+			pace.mayStop = pacing && pace.allowance && pace.waitingFrames <= pace.allowance;
+			while(schedStep())
+			{
+				if(bootPaceExpired())
+				{
+					pace.mayStop = false;
+					m_schedHostAudioActive = false;
+					clearAudioOutputs(_frames);
+					return true;
+				}
+			}
+			pace.mayStop = false;
+			endAdvance();
+			ensureBufferSize(frames);
+			clearAudioOutputs(frames);
+			renderCodecOutput(frames, [](uint32_t) {});
+			m_schedHostAudioActive = true;
+			pace.started = false;
+			pace.first = (pace.first + 1) % pace.blocks.size();
+			--pace.count;
+		}
+		m_schedHostAudioActive = false;
+		m_hostAudioInputSource = input;
+		return pacing;
+	}
+
+	template<typename Advance>
+	void Hardware::renderCodecOutput(const uint32_t _frames, Advance&& _advance)
+	{
+		// During a real host callback retain the frames that the scheduler drains
+		// immediately, then copy them into the plug-in's six output channels.
 		m_schedHostAudioActive = true;
 		const auto result = renderHostAudio(m_schedHostAudio, m_audioOutputs, _frames, m_schedHostAudioStream,
-			[this](const uint32_t _chunk)
-			{
-				queueHostAudioInput(_chunk);
-				advance(_chunk);
-			});
+			std::forward<Advance>(_advance));
 		m_schedHostAudioActive = false;
 
 		// The queue keeps its cushion and a small surplus to maintain codec continuity, but stale output
@@ -1347,6 +1433,18 @@ namespace md
 	void Hardware::processAudio(const synthLib::TAudioOutputs& _outputs, const uint32_t _frames, const uint32_t _latency)
 	{
 		processAudio(_frames, _latency);
+
+		if(m_meters && m_meters->wanted())
+		{
+			for(uint32_t ch = 0; ch < Meters::Outputs; ++ch)
+			{
+				int32_t highest = 0;
+				for(uint32_t i = 0; i < _frames; ++i)
+					highest = std::max(highest, std::abs(static_cast<int32_t>(m_audioOutputs[ch][i] << 8) >> 8));
+				m_meters->main(ch, static_cast<float>(highest) / 8388608.0f);
+			}
+			m_meters->advance(_frames);
+		}
 
 		for(uint32_t ch = 0; ch < m_audioOutputs.size(); ++ch)
 		{
@@ -1447,8 +1545,44 @@ namespace md
 		}
 	}
 
+	bool Hardware::bootPaceExpired() const
+	{
+		return m_bootPace.mayStop && std::chrono::steady_clock::now() >= m_bootPace.deadline;
+	}
+
+	// Compiling one piece of DSP code takes well under a millisecond, but a slice can hold dozens of them.
+	void Hardware::runDspSlice(const uint32_t _dsp, const uint64_t _stopCycle)
+	{
+		auto& dsp = (_dsp == 1 ? m_dspMixer : m_dspProducer).dsp();
+		m_bootPace.sliceDsp = 0;
+		if(!m_bootPace.mayStop)
+		{
+			dsp.execUntilCycles(_stopCycle);
+			return;
+		}
+		constexpr uint64_t part = 512;
+		do
+		{
+			dsp.execUntilCycles(std::min(dsp.getCycles() + part, _stopCycle), _stopCycle);
+		}
+		while(dsp.getCycles() < _stopCycle && !bootPaceExpired());
+		if(dsp.getCycles() < _stopCycle)
+		{
+			m_bootPace.sliceDsp = _dsp;
+			m_bootPace.sliceStop = _stopCycle;
+		}
+	}
+
 	bool Hardware::schedStep()
 	{
+		if(m_bootPace.sliceDsp)
+		{
+			const auto dsp = m_bootPace.sliceDsp;
+			runDspSlice(dsp, m_bootPace.sliceStop);
+			if(dsp == 1 && !m_bootPace.sliceDsp)
+				schedDrainCodecOutput();
+			return true;
+		}
 		blockLinkSchedulerStep();
 
 		const double ucPerFrame   = schedUcCyclesPerFrame();
@@ -1685,7 +1819,7 @@ namespace md
 				score.maximumRequestedCycles, diagnosticRequested);
 #endif
 			if(m_schedBoundedJit)
-				d.dsp().execUntilCycles(stopCyc);
+				runDspSlice(who, stopCyc);
 			else
 			{
 				d.dsp().exec();
@@ -1704,13 +1838,79 @@ namespace md
 			else
 				++score.unexpectedShort;
 #endif
-			if(who == 1)
+			if(who == 1 && !m_bootPace.sliceDsp)
 				schedDrainCodecOutput();			// keep the mixer ESSI1 output ring shallow
+			if(who == 1 && m_meters && m_meters->wanted())
+				readMeters();
 		}
 
 
 
 		return true;
+	}
+
+	// Both firmwares render in blocks and leave each track's samples of a block in a buffer of its own.
+	void Hardware::readMeters()
+	{
+		using dsp56k::MemArea_X;
+		using dsp56k::MemArea_Y;
+		constexpr float fullScale = 8388608.0f;
+		const auto& mixer = m_dspMixer.dsp().memory();
+		const auto signedWord = [](const dsp56k::TWord _word)
+		{
+			return static_cast<int32_t>(_word << 8) >> 8;
+		};
+		const auto peak = [&](const dsp56k::Memory& _memory, const dsp56k::EMemArea _area, const dsp56k::TWord _first,
+			const uint32_t _count)
+		{
+			int32_t highest = 0;
+			for(uint32_t i = 0; i < _count; ++i)
+				highest = std::max(highest, std::abs(signedWord(_memory.get(_area, _first + i))));
+			return static_cast<float>(highest) / fullScale;
+		};
+
+		if(m_firmwareFingerprint == g_mdOs163Fingerprint)
+		{
+			// Blocks of 32 frames. The buffers hold the tracks after their effects and before their level. Of the
+			// five words per track they are mixed with, the second is level and volume together, negative. The
+			// scale is measured: with the pan in the middle a track then reads as it is heard at the main outputs.
+			constexpr uint32_t blockFrames = 32;
+			constexpr float scale = 11.1f;
+			const auto block = (m_dspMixer.dsp().getCycles() - m_schedDspOriginCycles[0])
+				/ (static_cast<uint64_t>(g_dsp1CyclesPerEsaiFrame) * blockFrames);
+			if(block == m_metersBlock)
+				return;
+			m_metersBlock = block;
+			for(uint32_t t = 0; t < 16; ++t)
+			{
+				const auto gain = scale * static_cast<float>(std::abs(signedWord(mixer.get(MemArea_Y, 0x101 + 5 * t))))
+					/ fullScale;
+				if(gain > 0.0f)
+					m_meters->track(t, gain * peak(mixer, MemArea_X, 0x200 + blockFrames * t, blockFrames));
+			}
+		}
+		else if(m_firmwareFingerprint == g_mmOs132bFingerprint)
+		{
+			// Blocks of 16 frames, the buffers after level and volume. DSP1 renders tracks 4 to 6 into one of three
+			// sets, which also take turns to receive tracks 1 to 3 from DSP2. The pointer to the set it renders into
+			// moves on once the three are done. DSP2 has two sets of its own.
+			constexpr uint32_t blockFrames = 16;
+			const auto set = mixer.get(MemArea_X, 0x2cb);
+			const auto done = static_cast<dsp56k::TWord>(m_metersBlock);
+			if(set == done)
+				return;
+			m_metersBlock = set;
+			const auto isSet = [](const dsp56k::TWord _set) { return _set == 0x2cc || _set == 0x2fc || _set == 0x32c; };
+			if(!isSet(set) || !isSet(done))
+				return;
+			const auto& producer = m_dspProducer.dsp().memory();
+			for(uint32_t t = 0; t < 3; ++t)
+			{
+				m_meters->track(t, std::max(peak(producer, MemArea_X, 0x24d + blockFrames * t, blockFrames),
+					peak(producer, MemArea_X, 0x27d + blockFrames * t, blockFrames)));
+				m_meters->track(t + 3, peak(mixer, MemArea_X, done + blockFrames * t, blockFrames));
+			}
+		}
 	}
 
 	bool Hardware::runUC(const uint64_t _sliceStop)
@@ -2083,15 +2283,23 @@ namespace md
 
 	void Hardware::advance(const uint32_t _machineFrames)
 	{
+		beginAdvance(_machineFrames);
+		while(schedStep())
+		{
+		}
+		endAdvance();
+	}
+
+	void Hardware::beginAdvance(const uint32_t _machineFrames)
+	{
 		if(!m_plusDriveFormatWatchDecided)
 			advancePlusDriveFormatWatch();
 		serviceRamRecordingMode();
 		m_schedFramesTotal += static_cast<double>(_machineFrames);
+	}
 
-		while(schedStep())
-		{
-		}
-
+	void Hardware::endAdvance()
+	{
 		schedDrainCodecOutput();					// final drain (also covers a UC-only advance window)
 		advanceFactoryFlashCapture();
 		if(m_plusDriveFormatWatchArmed)
@@ -2151,7 +2359,7 @@ namespace md
 	bool Hardware::scheduleMidi(const synthLib::SMidiEvent& _ev, const uint32_t _extraLatency)
 	{
 		constexpr auto maximum = std::numeric_limits<uint64_t>::max();
-		const auto frame = static_cast<uint64_t>(m_schedFramesTotal);
+		const auto frame = static_cast<uint64_t>(m_schedFramesTotal) + m_bootPace.waitingFrames;
 		const auto offset = static_cast<uint64_t>(_ev.offset);
 		const auto sample = offset > maximum - frame ? maximum : frame + offset;
 		if(!m_scheduledMidi.push(_ev, delayedMidiDeadline(sample, _extraLatency), sample))

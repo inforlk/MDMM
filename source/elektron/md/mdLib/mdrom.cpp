@@ -2,12 +2,6 @@
 
 namespace md
 {
-	Rom::Rom()
-	{
-		if(!isValidRom(data()))
-			invalidate();
-	}
-
 	Rom::Rom(const std::string& _filename) : RomData(_filename)
 	{
 		if(!isValidRom(data()))

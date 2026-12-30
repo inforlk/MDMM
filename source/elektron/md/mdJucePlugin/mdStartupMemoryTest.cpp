@@ -203,6 +203,58 @@ namespace
 			require(factory.processor.selectStartupMemory("Techno", error), name + "could not select a memory");
 		}
 
+		// On a new data folder the Machinedrum formats its flash first, and then starts with the selected memory,
+		// unless a project was loaded in between.
+		if(machinedrum)
+		{
+			const juce::TemporaryFile newFolder("mdStartupMemoryTest");
+			const Cleanup newCleanup{newFolder.getFile()};
+			const auto newHome = newFolder.getFile();
+			const auto copyMemories = [&]
+			{
+				const auto target = newHome.getChildFile("nvram");
+				require(newHome.deleteRecursively() && target.createDirectory().wasOk()
+					&& memories.copyDirectoryTo(target.getChildFile(memories.getFileName())),
+					"could not copy the startup memories");
+				Instance chooser(_model, newHome);
+				require(chooser.processor.selectStartupMemory("Techno", error), "could not select a memory");
+			};
+			copyMemories();
+			{
+				Instance fresh(_model, newHome);
+				fresh.initializeFactoryFlash();
+				require(fresh.patchRam() == editedRam && fresh.plusDrive() == drive,
+					"the startup memory was not used after the first-run initialization");
+			}
+			// The project is the edited memory, the startup memory another.
+			copyMemories();
+			{
+				Instance hosted(_model, newHome);
+				require(hosted.processor.selectStartupMemory("Empty", error), "could not select a memory");
+			}
+			{
+				Instance hosted(_model, newHome);
+				loadProject(hosted, project);
+				for(int second = 0; second < 60; ++second)
+				{
+					hosted.process(1.0);
+					(void)hosted.processor.serviceProjectStateRestore();
+					if(hosted.device([](md::Device& _d) { return !_d.isProjectStateRestorePending()
+						&& !_d.getHardware().isFactoryFlashInitializationExpected(); }))
+						break;
+				}
+				const auto current = hosted.patchRam();
+				size_t fromProject = 0, fromMemory = 0;
+				for(size_t i = 0; i < current.size(); ++i)
+				{
+					fromProject += current[i] != editedRam[i];
+					fromMemory += current[i] != factoryRam[i];
+				}
+				require(hosted.plusDrive() == drive && fromProject < fromMemory,
+					"the startup memory replaced a project loaded during the first-run initialization");
+			}
+		}
+
 		// A project replaces it completely. Projects without sample flash were saved over factory flash.
 		{
 			auto otherRam = editedRam;
