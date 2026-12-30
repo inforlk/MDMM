@@ -17,7 +17,7 @@
 
 		<!-- Rear connector rail. -->
 
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleH" style="left: 0dp; top: 35dp; width: 1100dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleH" style="left: 0dp; top: 35dp; width: 1100dp; height: 1dp;"/>
 		<div class="jucePos juceLabel mmPortLabel" style="left: 80dp; top: 3dp; width: 45dp; height: 13dp; line-height: 13dp;">PHONES</div>
 		<div class="jucePos juceLabel mmPortLabel" style="left: 137dp; top: 3dp; width: 50dp; height: 13dp; line-height: 13dp;">A / LEFT</div>
 		<div class="jucePos juceLabel mmPortLabel" style="left: 195dp; top: 3dp; width: 50dp; height: 13dp; line-height: 13dp;">B / RIGHT</div>
@@ -56,15 +56,15 @@
 		<div class="elektronPixelRule jucePos mmScrewSlot" style="left: 548dp; top: 546dp; width: 4dp; height: 1dp;"/>
 		<div class="jucePos mmScrew" style="left: 1070dp; top: 542dp; width: 10dp; height: 10dp;"/>
 		<div class="elektronPixelRule jucePos mmScrewSlot" style="left: 1073dp; top: 546dp; width: 4dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 151dp; top: 35dp; width: 1dp; height: 277dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 821dp; top: 35dp; width: 1dp; height: 277dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 944dp; top: 35dp; width: 1dp; height: 277dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleH" style="left: 0dp; top: 311dp; width: 945dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleH" style="left: 0dp; top: 439dp; width: 1100dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 151dp; top: 312dp; width: 1dp; height: 127dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 416dp; top: 312dp; width: 1dp; height: 127dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 743dp; top: 312dp; width: 1dp; height: 127dp;"/>
-		<div class="elektronPixelRule jucePos elektronPanelGroove mmRuleV" style="left: 944dp; top: 312dp; width: 1dp; height: 127dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 151dp; top: 35dp; width: 1dp; height: 277dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 821dp; top: 35dp; width: 1dp; height: 277dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 944dp; top: 35dp; width: 1dp; height: 277dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleH" style="left: 0dp; top: 311dp; width: 945dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleH" style="left: 0dp; top: 439dp; width: 1100dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 151dp; top: 312dp; width: 1dp; height: 127dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 416dp; top: 312dp; width: 1dp; height: 127dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 743dp; top: 312dp; width: 1dp; height: 127dp;"/>
+		<div class="elektronPixelRule jucePos mmRuleV" style="left: 944dp; top: 312dp; width: 1dp; height: 127dp;"/>
 
 		<!-- Master, tempo and function. Labels sit on the faceplate, not inside oversized keys. -->
 
@@ -132,19 +132,19 @@
 
 		<!-- Page-position marks printed on the black fascia. -->
 
-		<div id="mmPageLed0" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 130dp;"/>
+		<div id="mmPageLed0" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 129.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 134dp; width: 24dp; height: 1dp;"/>
-		<div id="mmPageLed1" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 148dp;"/>
+		<div id="mmPageLed1" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 147.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 152dp; width: 24dp; height: 1dp;"/>
-		<div id="mmPageLed2" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 166dp;"/>
+		<div id="mmPageLed2" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 165.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 170dp; width: 24dp; height: 1dp;"/>
-		<div id="mmPageLed3" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 184dp;"/>
+		<div id="mmPageLed3" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 183.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 188dp; width: 24dp; height: 1dp;"/>
-		<div id="mmPageLed4" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 202dp;"/>
+		<div id="mmPageLed4" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 201.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 206dp; width: 24dp; height: 1dp;"/>
-		<div id="mmPageLed5" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 220dp;"/>
+		<div id="mmPageLed5" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 219.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 224dp; width: 24dp; height: 1dp;"/>
-		<div id="mmPageLed6" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 238dp;"/>
+		<div id="mmPageLed6" class="jucePos elektronLed mmPageLed mmDarkPageDot" style="left: 782dp; top: 237.5dp;"/>
 		<div class="elektronPixelRule jucePos mmDarkPageRule" style="left: 794dp; top: 242dp; width: 24dp; height: 1dp;"/>
 
 		<!-- Silver DATA PAGE column. -->
@@ -172,46 +172,46 @@
 
 		<div class="jucePos elektronTrackStack" style="left: 944dp; top: 46dp;">
 			<div class="elektronTrackRow">
-				<div class="elektronTrackRule elektronPanelGroove mmTrackRowRule"/>
+				<div class="elektronTrackRule mmTrackRowRule"/>
 				<div id="drumLed0" class="elektronLed elektronTrackLed mmTrackLed"/>
-				<div id="trackLabel0" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 1">TRACK<br/>1</div>
+				<div id="trackLabel0" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 1">TRACK<br/><span class="mmTrackNumber">1</span></div>
 				<button id="btTrack1" class="juceButton elektronButton elektronKey elektronKey--light elektronTrackKey mmTrackButton" isToggle="0"/>
-				<div id="trackMute0" class="juceLabel elektronTrackTab elektronVerticalTab elektronVerticalTab--fourLines mmMuteLabel mmAffordance" title="FUNCTION + TRACK 1: Mute">M<br/>U<br/>T<br/>E</div>
+				<div id="trackMute0" class="juceLabel elektronTrackTab mmMuteLabel mmAffordance" title="FUNCTION + TRACK 1: Mute"></div>
 			</div>
 			<div class="elektronTrackRow">
-				<div class="elektronTrackRule elektronPanelGroove mmTrackRowRule"/>
+				<div class="elektronTrackRule mmTrackRowRule"/>
 				<div id="drumLed1" class="elektronLed elektronTrackLed mmTrackLed"/>
-				<div id="trackLabel1" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 2">TRACK<br/>2</div>
+				<div id="trackLabel1" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 2">TRACK<br/><span class="mmTrackNumber">2</span></div>
 				<button id="btTrack2" class="juceButton elektronButton elektronKey elektronKey--light elektronTrackKey mmTrackButton" isToggle="0"/>
-				<div id="trackMute1" class="juceLabel elektronTrackTab elektronVerticalTab elektronVerticalTab--fourLines mmMuteLabel mmAffordance" title="FUNCTION + TRACK 2: Mute">M<br/>U<br/>T<br/>E</div>
+				<div id="trackMute1" class="juceLabel elektronTrackTab mmMuteLabel mmAffordance" title="FUNCTION + TRACK 2: Mute"></div>
 			</div>
 			<div class="elektronTrackRow">
-				<div class="elektronTrackRule elektronPanelGroove mmTrackRowRule"/>
+				<div class="elektronTrackRule mmTrackRowRule"/>
 				<div id="drumLed2" class="elektronLed elektronTrackLed mmTrackLed"/>
-				<div id="trackLabel2" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 3">TRACK<br/>3</div>
+				<div id="trackLabel2" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 3">TRACK<br/><span class="mmTrackNumber">3</span></div>
 				<button id="btTrack3" class="juceButton elektronButton elektronKey elektronKey--light elektronTrackKey mmTrackButton" isToggle="0"/>
-				<div id="trackMute2" class="juceLabel elektronTrackTab elektronVerticalTab elektronVerticalTab--fourLines mmMuteLabel mmAffordance" title="FUNCTION + TRACK 3: Mute">M<br/>U<br/>T<br/>E</div>
+				<div id="trackMute2" class="juceLabel elektronTrackTab mmMuteLabel mmAffordance" title="FUNCTION + TRACK 3: Mute"></div>
 			</div>
 			<div class="elektronTrackRow">
-				<div class="elektronTrackRule elektronPanelGroove mmTrackRowRule"/>
+				<div class="elektronTrackRule mmTrackRowRule"/>
 				<div id="drumLed3" class="elektronLed elektronTrackLed mmTrackLed"/>
-				<div id="trackLabel3" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 4">TRACK<br/>4</div>
+				<div id="trackLabel3" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 4">TRACK<br/><span class="mmTrackNumber">4</span></div>
 				<button id="btTrack4" class="juceButton elektronButton elektronKey elektronKey--light elektronTrackKey mmTrackButton" isToggle="0"/>
-				<div id="trackMute3" class="juceLabel elektronTrackTab elektronVerticalTab elektronVerticalTab--fourLines mmMuteLabel mmAffordance" title="FUNCTION + TRACK 4: Mute">M<br/>U<br/>T<br/>E</div>
+				<div id="trackMute3" class="juceLabel elektronTrackTab mmMuteLabel mmAffordance" title="FUNCTION + TRACK 4: Mute"></div>
 			</div>
 			<div class="elektronTrackRow">
-				<div class="elektronTrackRule elektronPanelGroove mmTrackRowRule"/>
+				<div class="elektronTrackRule mmTrackRowRule"/>
 				<div id="drumLed4" class="elektronLed elektronTrackLed mmTrackLed"/>
-				<div id="trackLabel4" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 5">TRACK<br/>5</div>
+				<div id="trackLabel4" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 5">TRACK<br/><span class="mmTrackNumber">5</span></div>
 				<button id="btTrack5" class="juceButton elektronButton elektronKey elektronKey--light elektronTrackKey mmTrackButton" isToggle="0"/>
-				<div id="trackMute4" class="juceLabel elektronTrackTab elektronVerticalTab elektronVerticalTab--fourLines mmMuteLabel mmAffordance" title="FUNCTION + TRACK 5: Mute">M<br/>U<br/>T<br/>E</div>
+				<div id="trackMute4" class="juceLabel elektronTrackTab mmMuteLabel mmAffordance" title="FUNCTION + TRACK 5: Mute"></div>
 			</div>
 			<div class="elektronTrackRow">
-				<div class="elektronTrackRule elektronPanelGroove mmTrackRowRule"/>
+				<div class="elektronTrackRule mmTrackRowRule"/>
 				<div id="drumLed5" class="elektronLed elektronTrackLed mmTrackLed"/>
-				<div id="trackLabel5" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 6">TRACK<br/>6</div>
+				<div id="trackLabel5" class="juceLabel elektronTrackLabel mmTrackLabel mmAffordance" title="Select track 6">TRACK<br/><span class="mmTrackNumber">6</span></div>
 				<button id="btTrack6" class="juceButton elektronButton elektronKey elektronKey--light elektronTrackKey mmTrackButton" isToggle="0"/>
-				<div id="trackMute5" class="juceLabel elektronTrackTab elektronVerticalTab elektronVerticalTab--fourLines mmMuteLabel mmAffordance" title="FUNCTION + TRACK 6: Mute">M<br/>U<br/>T<br/>E</div>
+				<div id="trackMute5" class="juceLabel elektronTrackTab mmMuteLabel mmAffordance" title="FUNCTION + TRACK 6: Mute"></div>
 			</div>
 		</div>
 
@@ -259,22 +259,22 @@
 
 		<!-- BANK is the upper key; A-D are the separate lower hardware row. -->
 
-		<div class="jucePos juceLabel mmKeyLabel elektronActionLabel" style="left: 435dp; top: 315dp; width: 49dp; height: 10dp; line-height: 10dp;">BANK</div>
+		<div class="jucePos juceLabel mmKeyLabel" style="left: 435dp; top: 315dp; width: 49dp; height: 10dp; line-height: 10dp;">BANK</div>
 		<div class="jucePos elektronCaptionedKey" style="left: 434dp; top: 327dp;">
 			<button id="btBankGrp" class="juceButton elektronButton elektronKey mmBankGroup" isToggle="0"/>
 			<div id="altMuteMode" class="juceLabel elektronButtonCaption elektronSecondary compact mmAffordance" title="FUNCTION + BANK: Mute mode">MUTE MODE</div>
 		</div>
 		<div class="elektronPixelRule jucePos mmBankLetterRule" style="left: 494dp; top: 340dp; width: 230dp; height: 1dp;"/>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 495dp; top: 315dp; width: 49dp; height: 10dp; line-height: 10dp;">A</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 555dp; top: 315dp; width: 49dp; height: 10dp; line-height: 10dp;">B</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 615dp; top: 315dp; width: 49dp; height: 10dp; line-height: 10dp;">C</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 675dp; top: 315dp; width: 49dp; height: 10dp; line-height: 10dp;">D</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 495dp; top: 345dp; width: 49dp; height: 13dp; line-height: 13dp;">E</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 555dp; top: 345dp; width: 49dp; height: 13dp; line-height: 13dp;">F</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 615dp; top: 345dp; width: 49dp; height: 13dp; line-height: 13dp;">G</div>
-		<div class="jucePos juceLabel mmBankLetter" style="left: 675dp; top: 345dp; width: 49dp; height: 13dp; line-height: 13dp;">H</div>
-		<div id="mmBankGroupAD" class="jucePos elektronLed mmBankIndicator" style="left: 713dp; top: 313dp;"/>
-		<div id="mmBankGroupEH" class="jucePos elektronLed mmBankIndicator" style="left: 713dp; top: 345dp;"/>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 495dp; top: 326dp; width: 49dp; height: 10dp; line-height: 10dp;">A</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 555dp; top: 326dp; width: 49dp; height: 10dp; line-height: 10dp;">B</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 615dp; top: 326dp; width: 49dp; height: 10dp; line-height: 10dp;">C</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 675dp; top: 326dp; width: 49dp; height: 10dp; line-height: 10dp;">D</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 495dp; top: 343.5dp; width: 49dp; height: 13dp; line-height: 13dp;">E</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 555dp; top: 343.5dp; width: 49dp; height: 13dp; line-height: 13dp;">F</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 615dp; top: 343.5dp; width: 49dp; height: 13dp; line-height: 13dp;">G</div>
+		<div class="jucePos juceLabel mmBankLetter" style="left: 675dp; top: 343.5dp; width: 49dp; height: 13dp; line-height: 13dp;">H</div>
+		<div id="mmBankGroupAD" class="jucePos elektronLed mmBankIndicator" style="left: 717dp; top: 326dp;"/>
+		<div id="mmBankGroupEH" class="jucePos elektronLed mmBankIndicator" style="left: 717dp; top: 345dp;"/>
 		<div class="jucePos elektronCaptionedKey" style="left: 494dp; top: 377dp;">
 			<button id="btBankA" class="juceButton elektronButton elektronKey mmBankButton" isToggle="0"/>
 			<div id="altArp" class="juceLabel elektronButtonCaption elektronSecondary mmAffordance" title="FUNCTION + A/E: Arpeggiator">ARP</div>
@@ -294,9 +294,9 @@
 
 		<!-- Compact transport. -->
 
-		<div id="mmRecordLed" class="jucePos elektronLed mmTransportIcon mmRecordIcon" style="left: 781dp; top: 347dp;"/>
-		<div class="jucePos elektronPlayIcon mmTransportIcon mmPlayIcon" style="left: 840dp; top: 345dp; width: 14dp; height: 14dp;"/>
-		<div class="jucePos mmTransportIcon mmStopIcon" style="left: 902dp; top: 348dp; width: 8dp; height: 8dp;"/>
+		<div id="mmRecordLed" class="jucePos elektronLed mmTransportIcon mmRecordIcon" style="left: 780dp; top: 347dp;"/>
+		<div class="jucePos elektronPlayIcon mmTransportIcon mmPlayIcon" style="left: 836.5dp; top: 345dp; width: 14dp; height: 14dp;"/>
+		<div class="jucePos mmTransportIcon mmStopIcon" style="left: 901dp; top: 348dp; width: 8dp; height: 8dp;"/>
 		<div class="jucePos elektronCaptionedKey" style="left: 759dp; top: 377dp;">
 			<button id="btRec" class="juceButton elektronButton elektronKey elektronKey--red mmTransport mmRecordButton" isToggle="0"/>
 			<div id="altCopy" class="juceLabel elektronButtonCaption elektronSecondary mmAffordance" title="FUNCTION + RECORD: Copy">COPY</div>
@@ -312,21 +312,24 @@
 
 		<!-- Vertical trig-mode list and compact software utility. -->
 
-		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 960dp; top: 349dp; width: 1dp; height: 65dp;"/>
-		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 960dp; top: 349dp; width: 9dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 960dp; top: 413dp; width: 8dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos mmTrigBracketDot" style="left: 971dp; top: 413dp; width: 3dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos mmTrigBracketDot" style="left: 978dp; top: 413dp; width: 3dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos mmTrigBracketDot" style="left: 985dp; top: 413dp; width: 3dp; height: 1dp;"/>
-		<div class="elektronPixelRule jucePos mmTrigBracketDot" style="left: 992dp; top: 413dp; width: 3dp; height: 1dp;"/>
-		<div id="mmTrigAmp" class="jucePos elektronLed mmModeDot" style="left: 970dp; top: 354dp;"/>
-		<div id="trigModeAmp" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select AMP trig mode" style="left: 981dp; top: 349dp; width: 42dp; height: 14dp; line-height: 14dp;">AMP</div>
-		<div id="mmTrigFilter" class="jucePos elektronLed mmModeDot" style="left: 970dp; top: 373dp;"/>
-		<div id="trigModeFilter" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select FILTER trig mode" style="left: 981dp; top: 368dp; width: 42dp; height: 14dp; line-height: 14dp;">FILTER</div>
-		<div id="mmTrigLfo" class="jucePos elektronLed mmModeDot" style="left: 970dp; top: 392dp;"/>
-		<div id="trigModeLfo" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select LFO trig mode" style="left: 981dp; top: 387dp; width: 42dp; height: 14dp; line-height: 14dp;">LFO</div>
-		<div id="trigModeAll" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select ALL trig mode" style="left: 999dp; top: 406dp; width: 26dp; height: 14dp; line-height: 14dp;">ALL</div>
-		<div class="jucePos juceLabel mmKeyLabel" style="left: 1022dp; top: 348dp; width: 68dp; height: 13dp; line-height: 13dp;">TRIG SELECT</div>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 364.5dp; width: 1dp; height: 37dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 364.5dp; width: 6dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 400.5dp; width: 6dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 404dp; width: 1dp; height: 2dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 408dp; width: 1dp; height: 2dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 412dp; width: 1dp; height: 2dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 963dp; top: 417.5dp; width: 3dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 968dp; top: 417.5dp; width: 3dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 973dp; top: 417.5dp; width: 3dp; height: 1dp;"/>
+		<div class="elektronPixelRule jucePos mmTrigBracket" style="left: 978dp; top: 417.5dp; width: 3dp; height: 1dp;"/>
+		<div id="mmTrigAmp" class="jucePos elektronLed mmModeDot" style="left: 971dp; top: 360dp;"/>
+		<div id="trigModeAmp" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select AMP trig mode" style="left: 987dp; top: 358dp; width: 38dp; height: 14dp; line-height: 14dp;">AMP</div>
+		<div id="mmTrigFilter" class="jucePos elektronLed mmModeDot" style="left: 971dp; top: 378dp;"/>
+		<div id="trigModeFilter" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select FILTER trig mode" style="left: 987dp; top: 376dp; width: 38dp; height: 14dp; line-height: 14dp;">FILTER</div>
+		<div id="mmTrigLfo" class="jucePos elektronLed mmModeDot" style="left: 971dp; top: 396dp;"/>
+		<div id="trigModeLfo" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select LFO trig mode" style="left: 987dp; top: 394dp; width: 38dp; height: 14dp; line-height: 14dp;">LFO</div>
+		<div id="trigModeAll" class="jucePos juceLabel mmTrigModeLabel mmAffordance" title="Select ALL trig mode" style="left: 987dp; top: 411dp; width: 26dp; height: 14dp; line-height: 14dp;">ALL</div>
+		<div class="jucePos juceLabel mmKeyLabel" style="left: 1020dp; top: 358.5dp; width: 68dp; height: 13dp; line-height: 13dp;">TRIG SELECT</div>
 		<div class="jucePos elektronCaptionedKey" style="left: 1028dp; top: 377dp;">
 			<button id="btTrigSelect" class="juceButton elektronButton elektronKey mmTrigSelect" isToggle="0"/>
 			<div id="altMidiSeq" class="juceLabel elektronButtonCaption elektronSecondary mmAffordance" title="FUNCTION + TRIG SELECT: MIDI sequencer">MIDI SEQ</div>

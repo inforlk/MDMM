@@ -16,7 +16,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SKINS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SHARED = os.path.join(SKINS, '../../../../framework/juce/jucePluginData')
@@ -236,6 +236,25 @@ def controls(layout):
 				yield 'round', x, y, w, h, SMALL
 
 
+def sideways(text):
+	"""White letters that run downwards, for a tab of 12 x 29 dp: the software renderer cannot turn text."""
+	k = 16
+	font = ImageFont.truetype(os.path.join(SHARED, 'Roboto-VariableFont_wdth_wght.ttf'), 7 * k)
+	font.set_variation_by_axes([700 if axis['name'] == b'Weight' else axis['default'] for axis in font.get_variation_axes()])
+	im = Image.new('L', (29 * k, 12 * k), 0)
+	draw = ImageDraw.Draw(im)
+	gap = .4 * k
+	x = (im.width - sum(font.getlength(c) for c in text) - gap * (len(text) - 1)) / 2
+	_, top, _, bottom = font.getbbox('E')
+	for c in text:
+		draw.text((x, (im.height - top - bottom) / 2), c, fill=255, font=font)
+		x += font.getlength(c) + gap
+	alpha = im.rotate(-90, expand=True).resize((48, 116), Image.LANCZOS)
+	white = Image.new('RGBA', alpha.size, (255, 255, 255, 0))
+	white.putalpha(alpha)
+	return white
+
+
 def main():
 	def save(im, folder, name):
 		im.save(os.path.join(folder, name), optimize=True)
@@ -246,6 +265,8 @@ def main():
 	save(atlas(384, [cap(384, .97, .915, hollow=7.5 * i) for i in range(48)]), md, 'mdSoundWheel.png')
 	save(screw(), md, 'mdScrew.png')
 	save(screw(), mm, 'mmScrew.png')
+	save(sideways('LFO'), md, 'mdLfoText.png')
+	save(sideways('MUTE'), mm, 'mmMuteText.png')
 	save(lens(), SHARED, 'elektronLedLens.png')
 
 	leds = Image.new('RGBA', (312, 104))

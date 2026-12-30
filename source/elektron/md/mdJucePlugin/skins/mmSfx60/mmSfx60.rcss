@@ -123,22 +123,29 @@ body
 .mmTrackLabel
 {
 	color: #a04d39;
-	font-size: 10dp;
-	letter-spacing: 1dp;
+	font-size: 8dp;
+	letter-spacing: 0.6dp;
+	line-height: 11dp;
 	text-align: center;
+	top: 3dp;
+}
+
+.mmTrackNumber
+{
+	font-size: 12dp;
+	line-height: 12dp;
 }
 
 .mmMuteLabel
 {
-	background-color: #4b4d47;
-	color: #efefe8;
-	font-size: 5dp;
-	font-weight: bold;
-	line-height: 6dp;
-	overflow: hidden;
+	background-color: #6b382e;
+	decorator: image(mmMuteText.png fill);
+	height: 29dp;
+	image-color: #efefe8;
+	left: 131dp;
 	pointer-events: none;
-	text-align: center;
-	white-space: normal;
+	top: 1.5dp;
+	width: 12dp;
 }
 
 .mmTrigModeLabel

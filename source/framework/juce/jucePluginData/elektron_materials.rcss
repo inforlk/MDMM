@@ -96,8 +96,3 @@ button, .elektronBoardKey
 {
 	pointer-events: none;
 }
-
-.elektronPanelGroove
-{
-	box-shadow: #ffffff30 1dp 1dp 0dp 0dp, #0000002c -1dp -1dp 0dp 0dp;
-}

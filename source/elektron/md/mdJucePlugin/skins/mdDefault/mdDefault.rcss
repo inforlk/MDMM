@@ -67,7 +67,7 @@ body
 
 .mdDataPageLabel
 {
-	font-size: 8dp;
+	font-size: 7.5dp;
 }
 
 .mdModeLabel, .mdDataPageLabel
@@ -134,7 +134,7 @@ body
 	height: 13dp;
 	line-height: 11dp;
 	margin-top: 2dp;
-	width: 20dp;
+	width: 18.5dp;
 }
 
 /* Trig legends: number left-justified, machine name right-justified (hardware). */
@@ -152,14 +152,6 @@ body
 	position: absolute;
 	right: 3dp;
 	top: 0dp;
-}
-
-/* The LFO tab is an inverted box on the panel edge. */
-#altLfo
-{
-	background-color: #6b382e;
-	border-radius: 1dp;
-	color: #ece5d8;
 }
 
 .panelAffordance, .mdAffordance
@@ -270,9 +262,9 @@ body
 
 /* Display surround and function area. */
 
-.mdScreenStripe
+.mdScreenWhite
 {
-	background-color: #3b3c39;
+	background-color: #ecece7;
 }
 
 .mdScreenPanel
@@ -281,28 +273,20 @@ body
 	border: 1dp #0b0c0b;
 }
 
-.mdVerticalLabel
+/* An inverted box on the panel edge. */
+.mdLfoTab
 {
-	color: #555650;
-	font-size: 6dp;
-	font-weight: bold;
-	line-height: 7dp;
-	overflow: hidden;
-	pointer-events: none;
-	text-align: center;
-	white-space: normal;
+	background-color: #6b382e;
+	decorator: image(mdLfoText.png fill);
+	height: 29dp;
+	border-radius: 1dp;
+	image-color: #efefe8;
+	width: 12dp;
 }
 
 .elektronTwoLineLabel .mdYesNoLabel
 {
 	text-align: right;
-}
-
-/* Two-class specificity so a bound affordance stays clickable regardless of
-   rule order; the single-class .panelAffordance rule loses the order tie. */
-.mdVerticalLabel.panelAffordance
-{
-	pointer-events: auto;
 }
 
 .mdLcd
@@ -313,7 +297,7 @@ body
 
 /* Buttons, navigation, and transport. */
 
-.mdFunctionButton, .mdYesNo, .mdStop
+.mdFunctionButton, .mdYesNo, .mdStop, .mdPageKey
 {
 	background-color: #dfded6;
 	border-color: #686963;
@@ -362,12 +346,18 @@ body
 	pointer-events: none;
 }
 
+/* The word stands further from its LED than on the Monomachine. */
+.mdTempoRow > .elektronTempoLabel
+{
+	margin-left: 8dp;
+}
+
 .mdRecordIcon
 {
 	background-color: #00000000;
 	border-radius: 0dp;
 	decorator: image(circle.png contain center);
-	image-color: #c94d3a;
+	image-color: #3a3b35;
 }
 
 .mdStopIcon
@@ -415,16 +405,6 @@ body
 .mdModeDot.lit, .mdBankIndicator.lit, .mdTempoLed.lit, .mdScaleDot.lit
 {
 	image-color: #ee613f;
-}
-
-.mdModeDot, .mdBankIndicator, .mdScaleDot
-{
-	image-color: #756e5b;
-}
-
-.mdBankIndicatorTop
-{
-	image-color: #c85a3d;
 }
 
 .mdSoundKnob

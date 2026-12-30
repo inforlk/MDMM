@@ -134,7 +134,7 @@
 {
 	flex-grow: 0;
 	flex-shrink: 0;
-	margin-top: 3dp;
+	margin-top: 2.5dp;
 }
 
 .elektronTempoLabel
@@ -440,9 +440,9 @@
 
 .elektronTrackLed
 {
-	left: 19dp;
+	left: 13dp;
 	position: absolute;
-	top: 6dp;
+	top: 11dp;
 }
 
 .elektronTrackLabel
@@ -451,7 +451,7 @@
 	left: 30dp;
 	line-height: 12dp;
 	position: absolute;
-	top: 0dp;
+	top: 4dp;
 	width: 38dp;
 }
 
@@ -479,29 +479,6 @@
 .elektronMasterEndDot
 {
 	border-radius: 3dp;
-}
-
-/* Narrow vertical function tabs share their box geometry while retaining
-   model-specific surface colours and type sizes. */
-.elektronVerticalTab
-{
-	box-sizing: border-box;
-	height: 29dp;
-	overflow: hidden;
-	text-align: center;
-	white-space: normal;
-	width: 14dp;
-}
-
-/* Explicit line-count variants vertically centre stacked legends. */
-.elektronVerticalTab--threeLines
-{
-	padding-top: 4dp;
-}
-
-.elektronVerticalTab--fourLines
-{
-	padding-top: 2dp;
 }
 
 /* Shared interrupted-rule construction. The model supplies ink and panel
@@ -698,7 +675,7 @@
 	left: 9dp;
 	position: absolute;
 	top: 6dp;
-	width: 58dp;
+	width: 56dp;
 }
 
 .elektronScaleRule > .elektronInterruptedRuleRail

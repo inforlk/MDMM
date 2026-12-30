@@ -3,7 +3,6 @@ body { background-color: #1d1f23; color: #c9cac5; }
 .mdChassis, .mmChassis { background-color: #1d1f23; border-color: #0c0d0f; }
 .mdChassis { decorator: image(mdPanelDark.jpg fill); }
 /* Black lines alone: with a shadow this faint, the software renderer sometimes drew neither. */
-.elektronPanelGroove { box-shadow: none; }
 
 .elektronPanelLabel, .elektronMiniLabel, .elektronStatusLabel, .elektronScalePageLabel { color: #c9cac5; }
 .elektronActionLabel, .elektronPanel .elektronActionLabel { color: #a9aeb6; }
@@ -27,21 +26,23 @@ body { background-color: #1d1f23; color: #c9cac5; }
 .mdRuleHHighlight { background-color: #34373c; }
 .mdModeLabel, .mdBankLetter, .mdYesNoLabel, .mdDataPageLabel, .mdTitleRuleCaption,
 .elektronSecondary.plain { color: #c9cac5; }
-.mdKnobLabel, #altLfo { background-color: #4c5159; color: #f3ece0; }
+.mdKnobLabel { background-color: #4c5159; color: #f3ece0; }
+.mdLfoTab { background-color: #4c5159; image-color: #f3ece0; }
+.mdRecordIcon { image-color: #c9cac5; }
 .mdDrumName { border-color: #5c6067; color: #c9cac5; }
 .mdTrigLegend { background-color: #2c2f34; border-color: #5c6067; color: #d8d9d4; }
 .mdTrigLegend.primary { background-color: #4c5159; border-color: #4c5159; color: #f3ece0; }
-.mdVerticalLabel { color: #a5a7a3; }
 .mdScreenPanel { background-color: #101113; border-color: #060607; }
-.mdScreenStripe { background-color: #2c2f34; }
-.mdFunctionButton, .mdYesNo, .mdStop { background-color: #b4b5ae; border-color: #08090a; }
+.mdScreenWhite { background-color: #b4b5ae; }
+.mdFunctionButton, .mdYesNo, .mdStop, .mdPageKey { background-color: #b4b5ae; border-color: #08090a; }
 .mdRecord { background-color: #c94d3a; border-color: #4d1b14; }
+.mdRecord:hover { background-color: #d65b47; }
 .mdPlayIcon { image-color: #c9cac5; }
 .mdStopIcon { background-color: #c9cac5; }
 .mdTrig { background-color: #3a3e44; border-color: #08090a; }
 .mdTrig:hover { background-color: #50555c; }
 .mdStepLed, .mdModeLed, .mdSequencerLed, .mdTempoLed, .mdDrumLed { image-color: #5e2e26; }
-.mdModeDot, .mdBankIndicator, .mdScaleDot { image-color: #57534a; }
+.mdModeDot, .mdBankIndicator, .mdScaleDot { image-color: #5e2e26; }
 .mdStepLed.lit, .mdModeLed.lit, .mdSequencerLed.lit, .mdDrumLed.lit,
 .mdModeDot.lit, .mdBankIndicator.lit, .mdTempoLed.lit, .mdScaleDot.lit { image-color: #ff6a47; }
 .elektronMasterMark { background-color: #7b818a; }

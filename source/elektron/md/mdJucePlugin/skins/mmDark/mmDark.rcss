@@ -3,7 +3,6 @@ body { background-color: #1d1f23; color: #c9cac5; }
 .mdChassis, .mmChassis { background-color: #1d1f23; border-color: #0c0d0f; }
 .mmChassis { decorator: image(mmPanelDark.jpg fill); }
 /* Black lines alone: with a shadow this faint, the software renderer sometimes drew neither. */
-.elektronPanelGroove { box-shadow: none; }
 
 .elektronPanelLabel, .elektronMiniLabel, .elektronStatusLabel, .elektronScalePageLabel { color: #c9cac5; }
 .elektronActionLabel, .elektronPanel .elektronActionLabel { color: #a9aeb6; }
@@ -27,12 +26,13 @@ body { background-color: #1d1f23; color: #c9cac5; }
 .mmBlackPanel { background-color: #101113; border-color: #060607; }
 .mmPageHeading, .mmPageLabel, .mmKeyLabel, .mmBankLetter, .mmTrigModeLabel { color: #c9cac5; }
 .mmTrackLabel { color: #a9aeb6; }
-.mmMuteLabel { background-color: #3a3e44; color: #e4e5e0; }
+.mmMuteLabel { background-color: #4c5159; image-color: #e4e5e0; }
 .mmTempoButton, .mmSetupButton, .mmBankGroup, .mmBankButton,
 .mmTransport, .mmTrigSelect, .mmScaleButton { background-color: #3a3e44; border-color: #08090a; }
 .mmFunctionButton, .mmTrackButton, .mmYesNo, .mmStopButton, .mmDataArrow { background-color: #b4b5ae; border-color: #08090a; }
 .mmDataArrow:hover { background-color: #c8c9c2; }
 .mmRecordButton { background-color: #cf4f39; border-color: #4d1b14; }
+.mmRecordButton:hover { background-color: #dc5d46; }
 .mmPlayIcon { image-color: #c9cac5; }
 .mmStopIcon { background-color: #c9cac5; }
 .mmTrig { background-color: #3a3e44; border-color: #08090a; }
