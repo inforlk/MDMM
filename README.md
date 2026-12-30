@@ -188,6 +188,14 @@ Slowest audio block of the first 4 seconds, same PC and settings, where a block 
 | Machinedrum | about 12 ms | 4 to 5 ms |
 | Monomachine | about 18 ms | 4 to 5 ms |
 
+Version 1.0.5 generates code for the ColdFire processor too. Same PC and settings, PGO builds, bit-identical output,
+CPU time to play 60 seconds, median of 5 runs:
+
+| Machine | 1.0.4 | 1.0.5 | CPU time |
+|---|---|---|---|
+| Machinedrum | 15.8 s | 15.1 s | about 4 % less |
+| Monomachine | 23.6 s | 22.7 s | about 4 % less |
+
 PGO builds need your own firmware for
 training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
 
