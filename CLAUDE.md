@@ -153,7 +153,7 @@ Responsibilities: load firmware ROM, initialize DSP/CPU memory, handle MIDI via 
 - `scripts/pack.cmake` / `generate.cmake` / `deployAll.cmake` / `deployGitHub.cmake` — CI packaging and deploy
 - `source/3rdparty/README.md` — which third-party code is forked, why, and how to update it
 - `scripts/Jenkinsfile` / `JenkinsfileMulti` — Private CI (Jenkins)
-- `.github/workflows/cmake.yml` — Public CI (GitHub Actions)
+- `.github/workflows/elektron-windows.yml` / `elektron-macos.yml` — builds of the plug-ins, started by hand (GitHub Actions)
 
 ## Where to Make Changes
 
@@ -248,7 +248,7 @@ The Microwave II/XT and microQ support voice expansion via extra DSP boards; in 
 
 ## CI/CD
 
-**GitHub Actions** (`.github/workflows/`): `cmake.yml` (matrix: Ubuntu, macOS 14, Windows 2022, default + Ninja generators), `nightly.yml`, `release.yml`. Linux CI deps: `sudo apt install -y libgl1-mesa-dev xorg-dev libasound2-dev`.
+**GitHub Actions** (`.github/workflows/`): `elektron-windows.yml` and `elektron-macos.yml` build the plug-ins when started by hand, `mdmm-*.yml` test pull requests. Linux CI deps: `sudo apt install -y libgl1-mesa-dev xorg-dev libasound2-dev`.
 
 **Jenkins** (private) — three jobs:
 - **`dsp56300_main`** — single-platform build, inline pipeline (`scripts/Jenkinsfile` is a manually-synced mirror, not loaded from SCM). Stages: Checkout → Compile → Pack → Integration Tests → Deploy → Upload → GitHub. Params: `Branch`, `AgentLabel`, `Synths` (cmake `-D` flag string), `DisplayName`, `FXPlugins`, `Deploy`, `Upload`, `GitHub`, `IntegrationTests`, `UploadFolder`.

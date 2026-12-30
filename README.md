@@ -1,13 +1,14 @@
-# MDMM-Metcha: Machinedrum and Monomachine plug-ins
+# MDMM: Machinedrum and Monomachine plug-ins
 
-A modified version of [gearmulator-md-mm](https://github.com/joelanders/gearmulator-md-mm)
-by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself a fork
-of [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects. The emulation
-is their work. This fork adds **dark panels**, a **mixer**, a **startup memory**, a **kit library**,
+MDMM is based on [gearmulator-md-mm](https://github.com/joelanders/gearmulator-md-mm)
+by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself based
+on [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects. The emulation
+is their work. MDMM adds **dark panels**, a **mixer**, a **startup memory**, a **kit library**,
 **patterns you drag out as MIDI**, **knobs you can automate**, the **CLAP** format and **lower CPU use**.
 
-There are two plug-ins. Your DAW shows them as **MDMM-Metcha Machinedrum** and
-**MDMM-Metcha Monomachine**.
+There are two plug-ins, one for each machine. This is the new home of
+[MDMM-Metcha](https://github.com/inforlk/MDMM-Metcha), where versions 1.0.0 to 1.0.4 are. In a DAW,
+version 1.0.4 is listed as **MDMM-Metcha Machinedrum** and **MDMM-Metcha Monomachine**.
 
 Each one has a **light** and a **dark** panel. Switch between them with a right-click, **Panel**.
 
@@ -23,14 +24,14 @@ Each one has a **light** and a **dark** panel. Switch between them with a right-
 
 ![Monomachine, dark panel](doc/mdmm-metcha/monomachine-dark.png)
 
-⬇️ **[Download for Windows](https://github.com/inforlk/MDMM-Metcha/releases/latest)**
+⬇️ **[Download for Windows](https://github.com/inforlk/MDMM-Metcha/releases/tag/v1.0.4)**
 
 📖 **Original project:** [README](README.gearmulator-md-mm.md) · [Downloads](https://github.com/joelanders/gearmulator-md-mm/releases)
 
 > **No firmware is included.** It is under Elektron's copyright. This emulator is for people who
 > own the original hardware. Please do not ask for firmware here or in the original project.
 
-## What this fork changes
+## What MDMM changes
 
 Version 1.0.4, based on gearmulator-md-mm `2d661110`. Changes made in December 2026. Everything
 works on both machines, except where it says otherwise.
@@ -67,13 +68,6 @@ works on both machines, except where it says otherwise.
 | Less CPU | Faster emulation of the sound processor, and cheaper resampling when the DAW does not run at 44.1 kHz. |
 | Smaller menus | The right-click menu and the settings window take less room. |
 | Windows build fix | Turns ASIO off when the downloaded ASIO SDK is one that JUCE cannot compile, instead of failing the build. |
-
-The default branch holds the original code. All the changes are in
-[`claude/mdmm-metcha`](https://github.com/inforlk/MDMM-Metcha/tree/claude/mdmm-metcha). Three of
-them are also kept on their own branches, to offer them to the original project:
-[startup memory](https://github.com/inforlk/MDMM-Metcha/compare/release/md-mm-alpha...claude/startup-memory),
-[resampler](https://github.com/inforlk/MDMM-Metcha/compare/release/md-mm-alpha...claude/resampler-cpu) and
-[ASIO build fix](https://github.com/inforlk/MDMM-Metcha/compare/release/md-mm-alpha...claude/asio-sdk).
 
 ## How to use it
 
@@ -129,7 +123,7 @@ while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 The resampler, measured in version 1.0.0. Machinedrum, share of one CPU core, median of 5 runs on
 Linux (GCC, no PGO):
 
-| DAW sample rate | Original | This fork |
+| DAW sample rate | Original | MDMM |
 |---|---|---|
 | 44.1 kHz | about 37 % | about 37 % |
 | 48 kHz | about 50 % | about 41 % |
@@ -176,11 +170,10 @@ folder of `Documents\Gearmulator Preview\Machinedrum` or `Documents\Gearmulator 
 ## Building from source
 
 ```
-git clone --recurse-submodules -b claude/mdmm-metcha https://github.com/inforlk/MDMM-Metcha
+git clone --recurse-submodules https://github.com/inforlk/MDMM
 ```
 
-On GitHub, open **Actions → Elektron Windows artifacts → Run workflow** and choose the branch
-`claude/mdmm-metcha`. The Windows x64 VST3, CLAP and standalone apps are saved as a workflow
+On GitHub, open **Actions → Elektron Windows artifacts → Run workflow**. The Windows x64 VST3, CLAP and standalone apps are saved as a workflow
 artifact.
 
 ## Support
@@ -192,7 +185,7 @@ Suspects or Elektron.
 
 - [joelanders](https://github.com/joelanders/gearmulator-md-mm): Machinedrum and Monomachine emulation.
 - [The Usual Suspects](https://github.com/dsp56300/gearmulator) and contributors: Gearmulator and the DSP56300 emulator.
-- **Metcha**: maintainer of this fork. The changes were written with Claude Code.
+- **Metcha**: maintainer of MDMM. The changes were written with Claude Code.
 
 [GPL-3.0](LICENSE.md), like the original. Not affiliated with or endorsed by Elektron, joelanders
 or The Usual Suspects. Elektron, Machinedrum and Monomachine are used
