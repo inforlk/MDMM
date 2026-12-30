@@ -44,7 +44,10 @@ namespace mdJucePlugin::board
 
 	// The mockups' palette.
 	inline constexpr uint32_t g_bar = 0x212429;
+	inline constexpr uint32_t g_strip = 0x1b1e22;	// under the bar
 	inline constexpr uint32_t g_timeline = 0x111315;
+	inline constexpr uint32_t g_rowHead = 0x191b1f;	// a track's names and buttons
+	inline constexpr uint32_t g_currentRow = 0x23262b;
 	// Grounds: trig rows lightest, lanes a step darker under them, each in two shades that alternate every four steps;
 	// a lane's ground runs on under its slider.
 	inline constexpr uint32_t g_rowA = 0x282b31;

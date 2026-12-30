@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mdBoardButton.h"
+#include "mdMeterLights.h"
 #include "mdSequencerView.h"
 
 namespace mdJucePlugin
@@ -36,6 +37,7 @@ namespace mdJucePlugin
 
 		bool isOpen() const { return m_open; }
 		void setOpen(bool _open);
+		void setOpenBoard(std::function<void()> _open) { m_openBoard = std::move(_open); }	// the Pattern tab
 		// After the pattern board's.
 		void tick(const std::shared_ptr<md::RamBridge>& _bridge, double _nowMilliseconds);
 		// The panel's button to the mixer: shown while no view covers the panel and the machine can be read.
@@ -44,7 +46,7 @@ namespace mdJucePlugin
 	private:
 		using Rect = SequencerModel::Rect;
 
-		enum class Kind { None, Play, Tempo, Panel, Slider, Fader, Mute, Solo };
+		enum class Kind { None, Play, Tempo, Panel, Pattern, Slider, Fader, Mute, Solo };
 
 		struct Hit
 		{
@@ -60,15 +62,7 @@ namespace mdJucePlugin
 			const char* label;
 		};
 
-		// A row of lights: how many are lit, and the highest of late, which stays lit for a while.
-		struct Meter
-		{
-			float level = 0;	// 0 to 1 along the meter
-			float peak = 0;
-			double peakUntil = 0;
-			int lit = 0;
-			int peakLight = -1;
-		};
+		using Meter = board::MeterLights;
 
 		const SequencerModel& model() const { return m_board.model(); }
 		int param(const Hit& _hit) const;	// the lock parameter number, or the level's
@@ -77,7 +71,6 @@ namespace mdJucePlugin
 		float columnWidth() const { return model().width() / static_cast<float>(model().tracks()); }
 		Rect playButton() const;
 		Rect tempoBox() const;
-		Rect panelButton() const;
 		Rect sliderRect(int _track, int _slider) const;
 		Rect faderRect(int _track) const;	// the slot the cap moves in
 		Rect meterRect(int _track) const;
@@ -94,9 +87,7 @@ namespace mdJucePlugin
 		void paintFader(juce::Graphics& _g, int _track, float _alpha) const;
 		void paintMeter(juce::Graphics& _g, const Rect& _area, const Meter* _meter) const;
 		void repaint();
-		juceRmlUi::ElemCanvas* addCanvas(const Rect& _area, std::function<void(juce::Graphics&)> _paint);
 		static int lights(const Rect& _area);
-		static bool advance(Meter& _meter, float _level, int _lights, double _now, double _elapsed);
 
 		bool pointer(const Rml::Event& _event, float& _x, float& _y) const;
 		void onMouseDown(Rml::Event& _event);
@@ -108,6 +99,7 @@ namespace mdJucePlugin
 		SequencerView& m_board;
 		Press m_press;
 		Close m_close;
+		std::function<void()> m_openBoard;
 		SetKit m_setKit;
 		SetTempo m_setTempo;
 		Default m_default;

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <string>
@@ -8,6 +10,7 @@
 #include <vector>
 
 #include "mdBoardButton.h"
+#include "mdMeterLights.h"
 #include "mdSequencerModel.h"
 
 #include "mdLib/mdpanel.h"
@@ -58,6 +61,8 @@ namespace mdJucePlugin
 		using SetTempo = std::function<void(int _bpmTimes24)>;
 		// Puts a machine (its kit id) on a track.
 		using AssignMachine = std::function<void(int _track, int _machine)>;
+		// The value a double click on a slider sets in the kit.
+		using Default = std::function<int(int _track, int _param)>;
 
 		SequencerView(md::MachineModel _model, Rml::Element& _body, Press _press, Close _close, Open _open,
 			SetKit _setKit, SetMute _setMute);
@@ -66,6 +71,8 @@ namespace mdJucePlugin
 		void setSelectPattern(SelectPattern _select) { m_selectPattern = std::move(_select); }
 		void setSetTempo(SetTempo _set) { m_setTempo = std::move(_set); }
 		void setAssignMachine(AssignMachine _assign) { m_assignMachine = std::move(_assign); }
+		void setDefault(Default _default) { m_default = std::move(_default); }
+		void setOpenMixer(Open _open) { m_openMixer = std::move(_open); }
 
 		bool isOpen() const { return m_open; }
 		void setOpen(bool _open);
@@ -82,25 +89,39 @@ namespace mdJucePlugin
 		void clickMute(int _track);
 		void clickSolo(int _track, bool _add);
 
-		// Which tracks are open and what each shows, for the plugin's state.
+		// The current track and the lanes' parameters, for the plugin's state.
 		std::string saveTracks() const { return m_model.saveTracks(); }
 		void loadTracks(const std::string& _text);
 		uint32_t tracksRevision() const { return m_model.tracksRevision(); }
 
+		// The tabs of the panel, the board and the mixer, for whichever of the last two shows; _hot is _shown with the
+		// pointer on none.
+		static void paintViewTabs(juce::Graphics& _g, SequencerModel::ViewTab _shown, SequencerModel::ViewTab _hot);
+
 	private:
 		void paint(const juce::Image& _image, juce::Graphics& _g);
 		void paintTopBar(juce::Graphics& _g) const;
+		void paintStrip(juce::Graphics& _g) const;
 		void paintRuler(juce::Graphics& _g) const;
 		void paintRows(juce::Graphics& _g) const;
-		void paintPageToggles(juce::Graphics& _g, int _track) const;	// -1: the ruler's, for every track
-		void paintLanes(juce::Graphics& _g) const;
+		void paintTools(juce::Graphics& _g) const;
 		void paintMarks(juce::Graphics& _g) const;
+		void paintNotes(juce::Graphics& _g) const;
+		void paintLane(juce::Graphics& _g) const;
+		void paintColumn(juce::Graphics& _g) const;
+		void paintSlider(juce::Graphics& _g, int _param) const;
 		void paintMachines(juce::Graphics& _g) const;
 		void paintValueBoxes(juce::Graphics& _g) const;
-		void markTo(int _step);	// a drag across a mark's row sets each step it passes as the first
-		void paintNotes(juce::Graphics& _g) const;
-		void paintSliders(juce::Graphics& _g) const;
-		void paintSlider(juce::Graphics& _g, const SequencerModel::Rect& _r, int _track, int _param, bool _hot) const;
+		uint32_t ground(int _step, uint32_t _even, uint32_t _odd) const;
+		// What a drag passes: marks set as the first one, trigs put or taken away, locks at the pointer's height.
+		std::vector<int> reach(int _step);
+		void markTo(int _step);
+		void paintTo(int _step);
+		void eraseTo(int _step);
+		void drawTo(int _step, float _y);
+		void unlock(const std::vector<SequencerModel::Trig>& _trigs, int _param);
+		// A track's meter: its unlit lights, or with _meter the lit ones.
+		static void paintLights(juce::Graphics& _g, const SequencerModel::Rect& _area, const board::MeterLights* _meter);
 		void createMidiButton();
 		void paintMidiButton(juce::Graphics& _g) const;
 		std::string writeMidiFile() const;	// the shown pattern or its selected trigs; the path, empty if there is none
@@ -108,15 +129,17 @@ namespace mdJucePlugin
 		void onKeyDown(Rml::Event& _event);
 		void applyRestore(const SequencerModel::Restore& _restore);
 		void send(const md::RamEdit& _edit);	// as submit, but kept out of undo
+		void sendPending();
+		void tickMeters(md::RamBridge& _bridge, double _nowMilliseconds);
+		void watchShown();
 		// Edits that make one step to undo; nullopt, refused for want of lock rows, flashes the lock count.
 		void submitAll(const std::optional<std::vector<md::RamEdit>>& _edits);
-		void paintPatternsBar(juce::Graphics& _g) const;
-		void paintPatterns(juce::Graphics& _g) const;
 		juce::Colour launchColour(int _pattern) const;
 		bool tickPatterns(double _nowMilliseconds);
 		void launch(int _pattern);
 		bool pointerToBoard(const Rml::Event& _event, float& _x, float& _y) const;
 		void onMouseDown(Rml::Event& _event);
+		void onRightDown(Rml::Event& _event, const SequencerModel::Hit& _hit);
 		void onDrag(Rml::Event& _event);
 		void onMouseUp(bool _commit);
 		void onDoubleClick(Rml::Event& _event);
@@ -135,7 +158,10 @@ namespace mdJucePlugin
 			None,
 			Transport,	// the play button is held
 			Sweep,		// on a step: a click, or a drag that sweeps a rectangle of trigs
-			Lane,		// a lock lane: the trigs it moves follow the pointer
+			Paint,		// on an empty step: a trig there and on each step passed
+			Erase,		// the right button on a trig: it goes, and so do those passed
+			Lane,		// a selected trig's bar: the selected trigs' locks follow the pointer
+			Draw,		// another trig's bar: the lock of each trig passed goes to the pointer
 			Slider,		// a slider: the selected trigs' locks on each track it reaches, or the kit's value
 			Note,		// a note: the selected notes follow the pointer, a semitone at a time
 			Move,		// a selected trig: a click, or a drag that moves the selection (alt: copies it)
@@ -154,6 +180,8 @@ namespace mdJucePlugin
 		SelectPattern m_selectPattern;
 		SetTempo m_setTempo;
 		AssignMachine m_assignMachine;
+		Default m_default;
+		Open m_openMixer;
 		SequencerModel::HitKind m_valueKind = SequencerModel::HitKind::None;	// Gesture::Value: swing, accent or tempo
 		int m_valueStart = 0;
 		int m_valueSent = 0;
@@ -164,7 +192,11 @@ namespace mdJucePlugin
 		juceRmlUi::ElemCanvas* m_midiCanvas = nullptr;
 		std::unique_ptr<MidiDragSource> m_midiDrag;
 		bool m_midiHot = false;
-		bool m_midiShown = true;
+		bool m_overlaysShown = true;	// the MIDI button and the meters' lights
+		// The lit lights of the tracks' meters, over the canvas, so that the board is not painted again for them.
+		juceRmlUi::ElemCanvas* m_lights = nullptr;
+		std::array<board::MeterLights, md::Meters::MaxTracks> m_meters;
+		double m_metersAt = 0;
 		std::weak_ptr<md::RamBridge> m_bridge;
 		md::RamPatternView m_latest;
 		bool m_open = false;
@@ -174,11 +206,15 @@ namespace mdJucePlugin
 		double m_lastClockChange = -1e9;
 
 		Gesture m_gesture = Gesture::None;
-		int m_markTrack = -1;
 		md::RamFlag m_markFlag = md::RamFlag::Accent;
 		bool m_markOn = false;
-		int m_markLast = -1;
-		uint64_t m_markSent = 0;	// the steps this drag has set
+		int m_lastStep = -1;	// the last step a drag reached
+		int m_lastValue = 0;	// and the value it drew there
+		uint64_t m_reached = 0;	// and every one it has
+		SequencerModel::Trig m_placed;	// the trig a click put last, and when
+		double m_placedAt = 0;
+		SequencerModel::Hit m_pastedAt;	// the step a key pasted at
+		std::deque<md::RamEdit> m_pending;	// waiting for room in the bridge's queue
 		md::PanelControl m_transport = md::PanelControl::Play;
 		float m_downX = 0;
 		float m_downY = 0;

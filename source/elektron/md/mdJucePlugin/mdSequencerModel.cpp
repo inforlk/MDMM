@@ -46,35 +46,6 @@ namespace mdJucePlugin
 			std::sort(_v.begin(), _v.end());
 			_v.erase(std::unique(_v.begin(), _v.end()), _v.end());
 		}
-
-		std::vector<uint8_t> parseList(const std::string& _s)
-		{
-			std::vector<uint8_t> out;
-			if(_s == "-")
-				return out;
-			std::stringstream ss(_s);
-			std::string item;
-			while(std::getline(ss, item, ','))
-			{
-				if(item.empty() || item.find_first_not_of("0123456789") != std::string::npos || item.size() > 3)
-					continue;
-				const auto v = std::stoi(item);
-				if(v < 64)
-					out.push_back(static_cast<uint8_t>(v));
-			}
-			tidy(out);
-			return out;
-		}
-
-		std::string printList(const std::vector<uint8_t>& _v)
-		{
-			if(_v.empty())
-				return "-";
-			std::string out;
-			for(const auto p : _v)
-				out += (out.empty() ? "" : ",") + std::to_string(p);
-			return out;
-		}
 	}
 
 	SequencerModel::SequencerModel(const md::MachineModel _model, const float _width, const float _height)
@@ -86,7 +57,7 @@ namespace mdJucePlugin
 	{
 		for(auto& notes : m_view.notes)
 			notes.fill(g_none);
-		relayout();
+		m_params.fill(-1);
 	}
 
 	void SequencerModel::setView(const md::RamPatternView& _view)
@@ -100,6 +71,7 @@ namespace mdJucePlugin
 			m_picked.clear();
 			m_anchor.reset();
 			m_band.reset();
+			m_editKit = false;
 		}
 		else
 		{
@@ -126,8 +98,9 @@ namespace mdJucePlugin
 			m_mutesPending = false;
 		if(!m_mutesPending)
 			adoptMutes();
-		// A machine changed in the kit has other knobs, and notes move the notes lane's range.
-		relayout();
+		m_stepPage = std::min(m_stepPage, stepPages() - 1);
+		followStep();
+		layoutNotes(other);
 	}
 
 	// Notes
@@ -176,7 +149,7 @@ namespace mdJucePlugin
 			return;
 		m_userMutes = static_cast<uint16_t>(m_userMutes ^ 1u << _track);
 		m_mutesPending = wantedMutes() != m_view.mutes;
-		tracksChanged();
+		++m_tracksRevision;
 	}
 
 	void SequencerModel::clickSolo(const int _track, const bool _add)
@@ -189,7 +162,7 @@ namespace mdJucePlugin
 		else
 			m_solos = m_solos == bit ? uint16_t{0} : bit;
 		m_mutesPending = wantedMutes() != m_view.mutes;
-		tracksChanged();
+		++m_tracksRevision;
 	}
 
 	void SequencerModel::settleMutes()
@@ -273,11 +246,20 @@ namespace mdJucePlugin
 		return {};
 	}
 
+	int SequencerModel::lockedSteps(const int _track, const int _param) const
+	{
+		int count = 0;
+		for(int s = 0; s < steps(); ++s)
+			count += lock(_track, s, _param) ? 1 : 0;
+		return count;
+	}
+
 	int SequencerModel::base(const int _track, const int _param) const
 	{
 		if(!hasView() || _track < 0 || _track >= m_tracks || _param < 0 || _param >= 64)
 			return -1;
-		const auto v = m_view.kit.params[static_cast<size_t>(_track)][static_cast<size_t>(_param)];
+		const auto v = _param == levelParam() ? m_view.kit.levels[static_cast<size_t>(_track)]
+			: m_view.kit.params[static_cast<size_t>(_track)][static_cast<size_t>(_param)];
 		return v == g_none ? -1 : v;
 	}
 
@@ -302,6 +284,15 @@ namespace mdJucePlugin
 		return "Track " + std::to_string(_track + 1);
 	}
 
+	std::string SequencerModel::panelName(const int _track) const
+	{
+		static constexpr const char* names[] = {"BD", "SD", "HT", "MT", "LT", "CP", "RS", "CB", "CH", "OH", "RC", "CC",
+			"M1", "M2", "M3", "M4"};
+		if(_track < 0 || _track >= m_tracks)
+			return {};
+		return hasNotes() ? "T" + std::to_string(_track + 1) : names[_track];
+	}
+
 	std::string SequencerModel::kitName() const
 	{
 		return hasView() ? std::string(m_view.kit.name.data()) : std::string{};
@@ -309,6 +300,8 @@ namespace mdJucePlugin
 
 	std::string SequencerModel::label(const int _track, const int _param) const
 	{
+		if(_param == levelParam())
+			return "Level";
 		if(_param < 0 || _param >= m_layout.lockParams)
 			return {};
 		if(_param < g_groupSize)
@@ -452,6 +445,7 @@ namespace mdJucePlugin
 		m_picked.clear();
 		m_pickedTracks.clear();
 		m_anchor.reset();
+		m_editKit = false;
 	}
 
 	void SequencerModel::clickName(const int _track, const bool _add)
@@ -461,6 +455,9 @@ namespace mdJucePlugin
 		const auto l = linked();
 		if(_add)
 		{
+			// The first one added joins the current track.
+			if(l.empty() && _track != m_track)
+				m_pickedTracks = {m_track};
 			if(contains(l, _track))
 			{
 				m_pickedTracks.erase(std::remove(m_pickedTracks.begin(), m_pickedTracks.end(), _track),
@@ -476,20 +473,20 @@ namespace mdJucePlugin
 				tidy(m_pickedTracks);
 			}
 		}
-		else if(l.size() == 1 && l.front() == _track)
-			clearSelection();
 		else
 		{
 			clearSelection();
-			m_pickedTracks = {_track};
+			setTrack(_track);
 		}
 	}
 
 	void SequencerModel::clickCell(const int _track, const int _step, const bool _add, const bool _range)
 	{
 		m_pendingPick.clear();
-		if(!_add && !_range && _track >= 0 && _track < m_tracks && _step >= 0 && _step < steps())
-			m_cursor = Trig{_track, _step};
+		m_editKit = false;
+		setTrack(_track);
+		if(!_add && !_range)
+			setCursor(_track, _step);
 		if(!trig(_track, _step))
 		{
 			if(!_add)
@@ -530,8 +527,12 @@ namespace mdJucePlugin
 	void SequencerModel::endSweep()
 	{
 		m_band.reset();
-		if(!m_picked.empty())
-			m_cursor = m_picked.front();
+		m_editKit = false;
+		if(m_picked.empty())
+			return;
+		m_cursor = m_picked.front();
+		if(!isLinked(m_track))
+			setTrack(m_cursor->track);
 	}
 
 	void SequencerModel::sweep(const Band& _band, const std::vector<Trig>& _base, const bool _keepTracks)
@@ -539,28 +540,26 @@ namespace mdJucePlugin
 		m_pendingPick.clear();
 		const auto ya = std::min(_band.y0, _band.y1), yb = std::max(_band.y0, _band.y1);
 		const auto sw = stepWidth();
-		const auto sa = std::max(0, static_cast<int>(std::floor((std::min(_band.x0, _band.x1) - g_gutter) / sw)));
-		const auto sb = std::min(steps() - 1, static_cast<int>(std::floor((std::max(_band.x0, _band.x1) - g_gutter) / sw)));
+		const auto stepOf = [&](const float _x)
+		{
+			return firstStep() + static_cast<int>(std::floor((_x - g_gutter) / sw));
+		};
+		const auto sa = std::max(firstStep(), stepOf(std::min(_band.x0, _band.x1)));
+		const auto sb = std::min(endStep() - 1, stepOf(std::max(_band.x0, _band.x1)));
 		auto picked = _base;
 		for(int t = 0; t < m_tracks; ++t)
 		{
 			const auto top = rowTop(t);
-			if(top + m_rowHeight <= ya || top >= yb)
+			if(top + rowHeight() <= ya || top >= yb)
 				continue;
 			for(int s = sa; s <= sb; ++s)
 				if(trig(t, s))
 					picked.push_back({t, s});
 		}
-		// In a notes lane, the notes it touches.
-		for(int t = 0; t < m_tracks; ++t)
-		{
-			for(int s = sa; s <= sb && notesHeight(t) > 0; ++s)
-			{
-				const auto r = noteRect(t, s);
-				if(!r.empty() && r.y < yb && r.bottom() > ya)
-					picked.push_back({t, s});
-			}
-		}
+		// In the notes lane, the notes it touches.
+		for(int s = sa; s <= sb; ++s)
+			if(const auto r = noteRect(s); !r.empty() && r.y < yb && r.bottom() > ya)
+				picked.push_back({m_track, s});
 		tidy(picked);
 		m_picked = std::move(picked);
 		if(!_keepTracks)
@@ -568,77 +567,50 @@ namespace mdJucePlugin
 		m_band = _band;
 	}
 
-	// What tracks show
+	// The current track, and what is kept with the project
 
-	const SequencerModel::TrackView& SequencerModel::trackView(const int _track) const
+	void SequencerModel::setTrack(const int _track)
 	{
-		static const TrackView none;
-		if(_track < 0 || _track >= m_tracks)
-			return none;
-		return m_trackViews[static_cast<size_t>(_track)];
-	}
-
-	void SequencerModel::setTrackView(const int _track, TrackView _view)
-	{
-		if(_track < 0 || _track >= m_tracks)
+		if(_track < 0 || _track >= m_tracks || _track == m_track)
 			return;
-		tidy(_view.lanes);
-		tidy(_view.pages);
-		m_trackViews[static_cast<size_t>(_track)] = std::move(_view);
-		tracksChanged();
+		m_track = _track;
+		++m_tracksRevision;
+		layoutNotes(true);
 	}
 
-	SequencerModel::TrackView SequencerModel::defaults(const int _track) const
+	int SequencerModel::param() const
 	{
-		TrackView v;
-		v.open = true;
-		v.lanes = shown(_track, lockedParams(_track));
-		if(!slots(_track, 0).empty())
-			v.pages.push_back(0);
-		return v;
+		// The one chosen, while the track's machine has it; else its first locked one, or its first knob.
+		const auto chosen = m_params[static_cast<size_t>(m_track)];
+		if(chosen >= 0 && !label(m_track, chosen).empty())
+			return chosen;
+		for(const auto p : lockedParams(m_track))
+			if(!label(m_track, p).empty())
+				return p;
+		for(int g = 0; g < static_cast<int>(groups().size()); ++g)
+			if(const auto ps = slots(m_track, g); !ps.empty())
+				return ps.front();
+		return 0;
 	}
 
-	bool SequencerModel::allOpen() const
+	void SequencerModel::setParam(const int _param)
 	{
-		return std::all_of(m_trackViews.begin(), m_trackViews.begin() + m_tracks, [](const TrackView& _v)
-		{
-			return _v.open;
-		});
-	}
-
-	void SequencerModel::toggleTrack(const int _track, const bool _all)
-	{
-		if(_track < -1 || _track >= m_tracks)
+		if(_param < 0 || _param >= m_layout.lockParams || label(m_track, _param).empty()
+			|| m_params[static_cast<size_t>(m_track)] == _param)
 			return;
-		const auto open = _track < 0 ? !allOpen() : !trackView(_track).open;
-		std::vector<int> tracks;
-		if(_all || _track < 0)
-			for(int t = 0; t < m_tracks; ++t)
-				tracks.push_back(t);
-		else
-			tracks = targets(_track);
-		for(const auto t : tracks)
-		{
-			auto& v = m_trackViews[static_cast<size_t>(t)];
-			if(open && v.lanes.empty() && v.pages.empty())
-				v = defaults(t);
-			v.open = open;
-		}
-		tracksChanged();
+		m_params[static_cast<size_t>(m_track)] = _param;
+		++m_tracksRevision;
 	}
 
 	std::string SequencerModel::saveTracks() const
 	{
-		// A line per track that shows anything: "track open lanes pages", lists as "0,17" or "-".
+		// "t track", and "p track parameter" for each lane chosen.
 		std::string out;
+		if(m_track > 0)
+			out += "t " + std::to_string(m_track) + '\n';
 		for(int t = 0; t < m_tracks; ++t)
-		{
-			const auto& v = m_trackViews[static_cast<size_t>(t)];
-			if(!v.open && v.lanes.empty() && v.pages.empty())
-				continue;
-			out += std::to_string(t) + ' ' + (v.open ? '1' : '0') + ' ' + printList(v.lanes) + ' ' + printList(v.pages)
-				+ '\n';
-		}
+			if(const auto p = m_params[static_cast<size_t>(t)]; p >= 0)
+				out += "p " + std::to_string(t) + ' ' + std::to_string(p) + '\n';
 		// While tracks are soloed, the mutes set here are only here: "s solos mutes", as track masks.
 		if(m_solos)
 			out += "s " + std::to_string(m_solos) + ' ' + std::to_string(m_userMutes) + '\n';
@@ -647,83 +619,147 @@ namespace mdJucePlugin
 
 	void SequencerModel::loadTracks(const std::string& _text)
 	{
-		m_trackViews = {};
+		// Other lines are of the versions that opened tracks one by one, and say nothing here.
+		m_track = 0;
+		m_params.fill(-1);
 		m_solos = 0;
 		std::stringstream lines(_text);
 		std::string line;
 		while(std::getline(lines, line))
 		{
 			std::stringstream ss(line);
-			if(line.rfind("s ", 0) == 0)
+			char kind = 0;
+			unsigned a = 0, b = 0;
+			ss >> kind >> a;
+			if(ss.fail())
+				continue;
+			if(kind == 't' && a < static_cast<unsigned>(m_tracks))
+				m_track = static_cast<int>(a);
+			ss >> b;
+			if(ss.fail())
+				continue;
+			if(kind == 'p' && a < static_cast<unsigned>(m_tracks) && b < static_cast<unsigned>(m_layout.lockParams))
+				m_params[a] = static_cast<int>(b);
+			else if(kind == 's')
 			{
-				unsigned solos = 0, mutes = 0;
-				char s = 0;
-				if(ss >> s >> solos >> mutes)
-				{
-					m_solos = static_cast<uint16_t>(solos & trackMask());
-					m_userMutes = static_cast<uint16_t>(mutes & trackMask());
-				}
-				continue;
+				m_solos = static_cast<uint16_t>(a & trackMask());
+				m_userMutes = static_cast<uint16_t>(b & trackMask());
 			}
-			int t = -1, open = 0;
-			std::string lanes, pages = "-";
-			if(!(ss >> t >> open >> lanes) || t < 0 || t >= m_tracks)
-				continue;
-			ss >> pages;
-			auto& v = m_trackViews[static_cast<size_t>(t)];
-			v.open = open != 0;
-			v.lanes = parseList(lanes);
-			for(const auto g : parseList(pages))
-				if(g <= marksGroup())
-					v.pages.push_back(g);
 		}
-		m_menu.reset();
+		m_menu = false;
 		m_mutesPending = hasView() && wantedMutes() != m_view.mutes;
-		tracksChanged();
-	}
-
-	void SequencerModel::tracksChanged()
-	{
 		++m_tracksRevision;
-		relayout();
+		layoutNotes(true);
 	}
 
-	// The menu
+	// Pages of steps
 
-	void SequencerModel::openMenu(const int _track, const float _bottom, const bool _right)
+	int SequencerModel::endStep() const
 	{
-		if(_track < -1 || _track >= m_tracks)
+		return std::min(firstStep() + g_stepsPerPage, steps());
+	}
+
+	void SequencerModel::showStepPage(const int _page)
+	{
+		if(_page < 0 || _page >= stepPages())
 			return;
-		m_menu = Menu{_track, _bottom, _right};
-		m_patternsOpen = false;
-		m_machinesTrack = -1;
+		m_stepPage = _page;
+		// Chosen while it plays, it stays.
+		if(playStep() >= 0)
+			m_followPage = false;
 	}
 
-	std::vector<int> SequencerModel::menuTracks() const
+	SequencerModel::Rect SequencerModel::stepPageRect(const int _page) const
 	{
-		if(!m_menu)
-			return {};
-		if(m_menu->track >= 0)
-			return targets(m_menu->track);
-		std::vector<int> all;
-		for(int t = 0; t < m_tracks; ++t)
-			all.push_back(t);
-		return all;
+		return {12.0f + 49.0f * static_cast<float>(_page), g_topBar + g_strip + 3.0f, 46.0f, 14.0f};
+	}
+
+	void SequencerModel::setStep(const int _step, const bool _playing)
+	{
+		m_step = _step;
+		m_playing = _playing;
+		followStep();
+	}
+
+	void SequencerModel::followStep()
+	{
+		if(const auto step = playStep(); m_followPage && step >= 0)
+			m_stepPage = std::clamp(step / g_stepsPerPage, 0, stepPages() - 1);
+	}
+
+	void SequencerModel::toggleFollow()
+	{
+		if(followsMachine())
+		{
+			m_followPage = false;
+			return;
+		}
+		m_followPage = true;
+		if(m_machinePattern >= 0)
+			showPattern(m_machinePattern);
+		followStep();
+	}
+
+	// The lane's parameter
+
+	std::vector<SequencerModel::Chip> SequencerModel::chips() const
+	{
+		std::vector<Chip> out;
+		if(!hasView())
+			return out;
+		auto params = lockedParams(m_track);
+		const auto current = param();
+		params.erase(std::remove_if(params.begin(), params.end(), [&](const uint8_t _p)
+		{
+			return label(m_track, _p).empty() || _p == current;
+		}), params.end());
+		params.insert(params.begin(), static_cast<uint8_t>(current));
+		// The current one always; the others while there is room, in their own order.
+		const auto end = scopeButton().x - 30.0f;
+		const auto chip = [&](const int _param)
+		{
+			Chip c;
+			c.param = _param;
+			c.text = label(m_track, _param);
+			if(const auto n = lockedSteps(m_track, _param))
+				c.text += "  " + std::to_string(n);
+			c.rect = {0, toolsTop() + 4.0f, static_cast<float>(c.text.size()) * 5.2f + 16.0f, g_tools - 8.0f};
+			return c;
+		};
+		auto x = g_gutter;
+		for(const auto p : params)
+		{
+			auto c = chip(p);
+			if(x + c.rect.w > end)
+				break;
+			x += c.rect.w + 5.0f;
+			out.push_back(std::move(c));
+		}
+		std::sort(out.begin(), out.end(), [](const Chip& _a, const Chip& _b) { return _a.param < _b.param; });
+		x = g_gutter;
+		for(auto& c : out)
+		{
+			c.rect.x = x;
+			x += c.rect.w + 5.0f;
+		}
+		return out;
+	}
+
+	SequencerModel::Rect SequencerModel::laneMenuButton() const
+	{
+		const auto all = chips();
+		return {all.empty() ? g_gutter : all.back().rect.right() + 5.0f, toolsTop() + 4.0f, 20.0f, g_tools - 8.0f};
+	}
+
+	void SequencerModel::openMenu()
+	{
+		m_menu = hasView();
+		m_machinesTrack = -1;
 	}
 
 	std::string SequencerModel::menuTitle() const
 	{
-		const auto ts = menuTracks();
-		if(ts.empty())
-			return {};
-		if(menuTrack() < 0)
-			return "All tracks";
-		if(ts.size() == 1)
-			return trackName(ts.front()) + ", track " + std::to_string(ts.front() + 1);
-		std::string out = "Tracks ";
-		for(size_t i = 0; i < ts.size(); ++i)
-			out += (i == 0 ? "" : i + 1 == ts.size() ? " and " : ", ") + std::to_string(ts[i] + 1);
-		return out;
+		return panelName(m_track) + "  " + trackName(m_track);
 	}
 
 	std::vector<SequencerModel::MenuColumn> SequencerModel::menuLayout(Rect& _rect) const
@@ -732,7 +768,6 @@ namespace mdJucePlugin
 		std::vector<MenuColumn> out;
 		if(!m_menu)
 			return out;
-		const auto t = m_menu->track;
 		const auto gs = groups();
 		const auto count = static_cast<int>(gs.size());
 		const auto perRow = std::min(count, g_menuColumnsPerRow);
@@ -743,14 +778,15 @@ namespace mdJucePlugin
 		for(int g = 0; g < count; ++g)
 		{
 			auto& h = rowHeights[static_cast<size_t>(g / perRow)];
-			h = std::max(h, g_menuRow * static_cast<float>(1 + slots(t, g).size()));
+			h = std::max(h, g_menuRow * static_cast<float>(1 + slots(m_track, g).size()));
 		}
 		float height = 2 * g_menuPad + g_menuTitle + g_menuGap * static_cast<float>(rows - 1);
 		for(const auto h : rowHeights)
 			height += h;
 		const auto width = 2 * g_menuPad + g_menuColumn * static_cast<float>(perRow) + g_menuGap * static_cast<float>(perRow - 1);
-		const auto left = m_menu->right ? std::max(8.0f, choiceX() - width) : g_gutter + 4.0f;
-		const auto top = std::max(50.0f, std::min(m_height - height - 10.0f, m_menu->bottom + 2.0f));
+		// Over the button that opens it.
+		const auto left = g_gutter;
+		const auto top = std::max(g_topBar + 6.0f, toolsTop() - 2.0f - height);
 		_rect = {left, top, width, height};
 
 		auto y = top + g_menuPad + g_menuTitle;
@@ -766,7 +802,7 @@ namespace mdJucePlugin
 				const auto x = left + g_menuPad + static_cast<float>(c) * (g_menuColumn + g_menuGap);
 				column.heading.row = {x, y, g_menuColumn, g_menuRow};
 				auto iy = y + g_menuRow;
-				for(const auto p : slots(t, g))
+				for(const auto p : slots(m_track, g))
 				{
 					MenuItem item;
 					item.param = p;
@@ -794,149 +830,13 @@ namespace mdJucePlugin
 		return menuLayout(r);
 	}
 
-	bool SequencerModel::menuShows(const int _param) const
-	{
-		auto any = false;
-		for(const auto t : menuTracks())
-		{
-			if(label(t, _param).empty())
-				continue;
-			if(!contains(trackView(t).lanes, static_cast<uint8_t>(_param)))
-				return false;
-			any = true;
-		}
-		return any;
-	}
-
-	bool SequencerModel::menuLit(const int _track) const
-	{
-		return m_menu && contains(menuTracks(), _track);
-	}
-
-	void SequencerModel::chooseParam(const int _param)
-	{
-		// On each of the menu's tracks whose machine has the parameter.
-		choose(&TrackView::lanes, _param, !menuShows(_param), [this, _param](const int _t)
-		{
-			return !label(_t, _param).empty();
-		});
-	}
-
-	bool SequencerModel::showsPage(const int _track, const int _group) const
-	{
-		if(_track < 0)
-		{
-			auto any = false;
-			for(int t = 0; t < m_tracks; ++t)
-			{
-				if(!hasGroup(t, _group))
-					continue;
-				if(!showsPage(t, _group))
-					return false;
-				any = true;
-			}
-			return any;
-		}
-		const auto& v = trackView(_track);
-		return v.open && contains(v.pages, static_cast<uint8_t>(_group));
-	}
-
-	bool SequencerModel::showsPageSomewhere(const int _group) const
-	{
-		for(int t = 0; t < m_tracks; ++t)
-			if(showsPage(t, _group))
-				return true;
-		return false;
-	}
-
-	void SequencerModel::togglePage(const int _track, const int _group)
-	{
-		if(_track < -1 || _track >= m_tracks || _group < 0 || _group > marksGroup())
-			return;
-		// On the track and each selected with it (or every track) whose machine has sliders in the group. The page
-		// shown on a closed track opens it with that page alone, as the toggles showed none; the last thing hidden
-		// closes it.
-		const auto add = !showsPage(_track, _group);
-		const auto u = static_cast<uint8_t>(_group);
-		std::vector<int> tracks;
-		if(_track < 0)
-			for(int t = 0; t < m_tracks; ++t)
-				tracks.push_back(t);
-		else
-			tracks = targets(_track);
-		for(const auto t : tracks)
-		{
-			if(!hasGroup(t, _group))
-				continue;
-			auto& v = m_trackViews[static_cast<size_t>(t)];
-			if(add && !v.open)
-				v.pages.clear();
-			if(add)
-				v.pages.push_back(u);
-			else
-				v.pages.erase(std::remove(v.pages.begin(), v.pages.end(), u), v.pages.end());
-			tidy(v.pages);
-			v.open = !v.lanes.empty() || !v.pages.empty();
-		}
-		tracksChanged();
-	}
-
-	std::string SequencerModel::pageLetter(const std::string& _groupName)
-	{
-		if(_groupName.empty())
-			return {};
-		const auto last = _groupName.back();
-		return std::string(1, last >= '0' && last <= '9' ? last : _groupName.front());
-	}
-
-	void SequencerModel::choose(std::vector<uint8_t> TrackView::*_list, const int _item, const bool _add,
-		const std::function<bool(int)>& _has)
-	{
-		if(!m_menu)
-			return;
-		const auto u = static_cast<uint8_t>(_item);
-		for(const auto t : menuTracks())
-		{
-			if(!_has(t))
-				continue;
-			auto& v = m_trackViews[static_cast<size_t>(t)];
-			auto& list = v.*_list;
-			if(_add)
-				list.push_back(u);
-			else
-				list.erase(std::remove(list.begin(), list.end(), u), list.end());
-			tidy(list);
-			v.open = !v.lanes.empty() || !v.pages.empty();
-		}
-		tracksChanged();
-	}
-
-	// Pointer and values
-
-	bool SequencerModel::lit(const int _track, const int _param) const
-	{
-		const auto& h = m_hover;
-		if(h.param != _param)
-			return false;
-		switch(h.kind)
-		{
-		case HitKind::Slider:
-			return contains(linkRows(h.track, h.param), _track);
-		case HitKind::Lane:
-		{
-			const auto pairs = lanePairs(h.track, h.step, h.param);
-			return std::any_of(pairs.begin(), pairs.end(), [&](const Trig& _t) { return _t.track == _track; });
-		}
-		default:
-			return false;
-		}
-	}
+	// Values
 
 	SequencerModel::SliderState SequencerModel::sliderState(const int _track, const int _param) const
 	{
 		SliderState st;
 		const auto kit = base(_track, _param);
-		const auto picked = pickedSteps(_track);
+		const auto picked = editsKit() || _param == levelParam() ? std::vector<int>{} : pickedSteps(_track);
 		if(!picked.empty())
 		{
 			st.selected = true;
@@ -970,7 +870,8 @@ namespace mdJucePlugin
 		{
 			PlanRow row;
 			row.track = t;
-			row.steps = pickedSteps(t);
+			if(!editsKit() && _param != levelParam())
+				row.steps = pickedSteps(t);
 			if(row.steps.empty())
 			{
 				row.kit = base(t, _param);
@@ -1004,6 +905,8 @@ namespace mdJucePlugin
 	std::vector<SequencerModel::Trig> SequencerModel::sliderUnlocks(const int _track, const int _param) const
 	{
 		std::vector<Trig> out;
+		if(editsKit())
+			return out;
 		for(const auto t : linkRows(_track, _param))
 			for(const auto s : pickedSteps(t))
 				if(lock(t, s, _param))
@@ -1015,175 +918,75 @@ namespace mdJucePlugin
 
 	float SequencerModel::stepWidth() const
 	{
-		return stepsWidth() / static_cast<float>(steps());
+		return stepsWidth() / static_cast<float>(std::min(steps(), g_stepsPerPage));
 	}
 
 	float SequencerModel::stepX(const int _step) const
 	{
-		return g_gutter + static_cast<float>(_step) * stepWidth();
+		return g_gutter + static_cast<float>(_step - firstStep()) * stepWidth();
 	}
 
-	float SequencerModel::stepAt(const float _x) const
+	int SequencerModel::stepAt(const float _x) const
 	{
-		return std::clamp((_x - g_gutter) / stepWidth(), 0.0f, static_cast<float>(steps()));
+		return std::clamp(firstStep() + static_cast<int>(std::floor((_x - g_gutter) / stepWidth())), firstStep(),
+			endStep() - 1);
 	}
 
-	std::vector<uint8_t> SequencerModel::shown(const int _track, const std::vector<uint8_t>& _params) const
+	SequencerModel::Rect SequencerModel::cell(const int _track, const int _step) const
 	{
-		std::vector<uint8_t> out;
-		for(const auto p : _params)
-			if(!label(_track, p).empty())
-				out.push_back(p);
-		return out;
+		return {stepX(_step), rowTop(_track), stepWidth(), rowHeight()};
 	}
 
-	void SequencerModel::relayout()
+	SequencerModel::Rect SequencerModel::trigRect(const int _track, const int _step) const
 	{
-		for(int t = 0; t < m_tracks; ++t)
-		{
-			const auto& v = m_trackViews[static_cast<size_t>(t)];
-			m_lanes[static_cast<size_t>(t)] = v.open ? shown(t, v.lanes) : std::vector<uint8_t>{};
-			m_pages[static_cast<size_t>(t)] = layPages(t);
-
-			// The notes lane spans the track's notes and two more each way, and at least g_noteSpan.
-			auto& notesHeight = m_notesHeight[static_cast<size_t>(t)];
-			notesHeight = 0;
-			if(!hasNotes() || !v.open)
-				continue;
-			int lo = 128, hi = -1;
-			for(int s = 0; s < steps(); ++s)
-			{
-				const auto n = note(t, s);
-				if(n >= 0)
-				{
-					lo = std::min(lo, n);
-					hi = std::max(hi, n);
-				}
-			}
-			if(hi < 0)
-				lo = hi = g_defaultNote;
-			lo -= 2;
-			hi += 2;
-			while(hi - lo + 1 < g_noteSpan)
-			{
-				--lo;
-				if(hi - lo + 1 < g_noteSpan)
-					++hi;
-			}
-			if(lo < 0)
-			{
-				hi = std::min(127, hi - lo);
-				lo = 0;
-			}
-			if(hi > 127)
-			{
-				lo = std::max(0, lo - (hi - 127));
-				hi = 127;
-			}
-			m_noteLow[static_cast<size_t>(t)] = lo;
-			m_noteHigh[static_cast<size_t>(t)] = hi;
-			notesHeight = static_cast<float>(hi - lo + 1) * g_semitone;
-		}
-		// A track takes its row and lanes, or its pages where they are taller: the two sit side by side.
-		const auto trackHeight = [this](const int _t, const float _row)
-		{
-			return std::max(_row * static_cast<float>(1 + m_lanes[static_cast<size_t>(_t)].size())
-				+ marksHeight(_t) + m_notesHeight[static_cast<size_t>(_t)], pagesHeight(_t));
-		};
-		const auto room = rowsBottom() - rowsTop();
-		auto row = g_rowMax;
-		while(row > g_rowMin)
-		{
-			float total = 0;
-			for(int t = 0; t < m_tracks; ++t)
-				total += trackHeight(t, row);
-			if(total <= room)
-				break;
-			row -= 0.5f;
-		}
-		m_rowHeight = row;
-
-		m_items.clear();
-		auto y = rowsTop();
-		for(int t = 0; t < m_tracks; ++t)
-		{
-			m_rowTop[static_cast<size_t>(t)] = y;
-			for(auto& page : m_pages[static_cast<size_t>(t)])
-			{
-				page.panel.y += y;
-				for(auto& k : page.sliders)
-					k.rect.y += y;
-			}
-			m_items.push_back({t, -1, y, row});
-			auto ly = y + row;
-			if(const auto mh = marksHeight(t); mh > 0)
-			{
-				m_items.push_back({t, g_marks, ly, mh});
-				ly += mh;
-			}
-			if(const auto nh = m_notesHeight[static_cast<size_t>(t)]; nh > 0)
-			{
-				m_items.push_back({t, g_notes, ly, nh});
-				ly += nh;
-			}
-			for(const auto p : m_lanes[static_cast<size_t>(t)])
-			{
-				m_items.push_back({t, p, ly, row});
-				ly += row;
-			}
-			y += trackHeight(t, row);
-			m_trackBottom[static_cast<size_t>(t)] = y;
-		}
-		m_contentBottom = y;
-		m_scroll = std::clamp(m_scroll, 0.0f, maxScroll());
+		return {stepX(_step) + 1.2f, rowTop(_track) + 1.5f, std::max(1.0f, stepWidth() - 3.0f), rowHeight() - 4.0f};
 	}
 
-	const std::vector<uint8_t>& SequencerModel::lanes(const int _track) const
+	SequencerModel::Rect SequencerModel::muteRect(const int _track) const
 	{
-		static const std::vector<uint8_t> none;
-		return _track >= 0 && _track < m_tracks ? m_lanes[static_cast<size_t>(_track)] : none;
+		return {106.0f, rowTop(_track) + (rowHeight() - 15.0f) / 2, 16.0f, 14.0f};
 	}
 
-	float SequencerModel::rowTop(const int _track) const
+	SequencerModel::Rect SequencerModel::soloRect(const int _track) const
 	{
-		if(_track < 0 || _track >= m_tracks)
-			return 0.0f;
-		return m_rowTop[static_cast<size_t>(_track)] - m_scroll;
+		auto r = muteRect(_track);
+		r.x += 18.0f;
+		return r;
 	}
 
-	float SequencerModel::trackBottom(const int _track) const
+	SequencerModel::Rect SequencerModel::meterRect(const int _track) const
 	{
-		if(_track < 0 || _track >= m_tracks)
-			return 0.0f;
-		return m_trackBottom[static_cast<size_t>(_track)] - m_scroll;
+		return {145.0f, rowTop(_track) + (rowHeight() - 8.0f) / 2, 40.0f, 7.0f};
 	}
 
-	float SequencerModel::laneTop(const int _track, const int _lane) const
+	SequencerModel::Rect SequencerModel::toolButton(const int _index) const
 	{
-		return rowTop(_track) + m_rowHeight * static_cast<float>(1 + _lane) + marksHeight(_track) + notesHeight(_track);
+		// Copy, Paste and Clear, and the two arrows, up to the steps' end.
+		constexpr float widths[] = {37.0f, 37.0f, 37.0f, 19.0f, 19.0f};
+		auto x = stepsRight() - 5 * 3.0f;
+		for(const auto w : widths)
+			x -= w;
+		for(int i = 0; i < _index; ++i)
+			x += widths[i] + 3.0f;
+		return {x + 3.0f, toolsTop() + 4.0f, widths[_index], g_tools - 8.0f};
 	}
 
-	float SequencerModel::marksHeight(const int _track) const
+	SequencerModel::Rect SequencerModel::scopeButton() const
 	{
-		if(_track < 0 || _track >= m_tracks || !hasView() || !showsPage(_track, marksGroup()))
-			return 0.0f;
-		return g_markRow * static_cast<float>(markRows());
+		return {copyButton().x - 65.0f, toolsTop() + 4.0f, 60.0f, g_tools - 8.0f};
 	}
 
-	SequencerModel::Rect SequencerModel::markCell(const int _track, const int _row, const int _step) const
+	SequencerModel::Rect SequencerModel::markCell(const int _row, const int _step) const
 	{
-		const auto w = stepWidth();
-		const auto y = marksTop(_track) + g_markRow * static_cast<float>(_row);
-		const auto inset = std::min(2.0f, w / 6);
-		return {stepX(_step) + inset, y + 2.0f, w - 2 * inset, g_markRow - 3.0f};
+		return {stepX(_step) + 1.0f, marksTop() + g_markRow * static_cast<float>(_row) + 1.5f,
+			std::max(1.0f, stepWidth() - 3.0f), g_markRow - 3.0f};
 	}
 
-	SequencerModel::Rect SequencerModel::markAllRect(const int _track, const int _row) const
+	SequencerModel::Rect SequencerModel::markAllRect(const int _row) const
 	{
 		if(hasNotes())
 			return {};
-		const auto y = marksTop(_track) + g_markRow * static_cast<float>(_row);
-		return {sliderX() + g_sliderWidth - 24.0f, y + 1.0f, 24.0f, g_markRow - 2.0f};
+		return {148.0f, marksTop() + g_markRow * static_cast<float>(_row) + 1.0f, 34.0f, g_markRow - 2.0f};
 	}
 
 	bool SequencerModel::mark(const int _track, const int _step, const md::RamFlag _flag) const
@@ -1235,222 +1038,164 @@ namespace mdJucePlugin
 		return e;
 	}
 
-	float SequencerModel::notesHeight(const int _track) const
+	void SequencerModel::layoutNotes(const bool _anew)
 	{
-		return _track >= 0 && _track < m_tracks ? m_notesHeight[static_cast<size_t>(_track)] : 0.0f;
+		if(!hasNotes())
+			return;
+		// The notes and two more each way, in the middle. Kept as it is while the notes stay inside, so that nothing
+		// moves under a drag.
+		int lo = 128, hi = -1;
+		for(int s = 0; s < steps(); ++s)
+		{
+			if(const auto n = note(m_track, s); n >= 0)
+			{
+				lo = std::min(lo, n);
+				hi = std::max(hi, n);
+			}
+		}
+		if(hi < 0)
+			lo = hi = g_defaultNote;
+		if(_anew)
+			m_notesScrolled = false;
+		else if(m_notesScrolled || (lo >= noteLow() && hi <= noteHigh()))
+			return;
+		const auto span = std::clamp(hi - lo + 5, g_noteSpan, g_noteSpanMax);
+		m_noteSpan = span;
+		m_noteLow = std::clamp((lo + hi - span + 1) / 2, 0, 128 - span);
 	}
 
-	int SequencerModel::noteLow(const int _track) const
+	void SequencerModel::scrollNotes(const int _notes)
 	{
-		return _track >= 0 && _track < m_tracks ? m_noteLow[static_cast<size_t>(_track)] : 0;
+		m_notesScrolled = true;
+		m_noteLow = std::clamp(m_noteLow + _notes, 0, 128 - m_noteSpan);
 	}
 
-	int SequencerModel::noteHigh(const int _track) const
+	float SequencerModel::noteY(const int _note) const
 	{
-		return _track >= 0 && _track < m_tracks ? m_noteHigh[static_cast<size_t>(_track)] : 0;
+		return notesTop() + static_cast<float>(noteHigh() - _note) * semitone();
 	}
 
-	float SequencerModel::noteY(const int _track, const int _note) const
+	int SequencerModel::noteAt(const float _y) const
 	{
-		return notesTop(_track) + static_cast<float>(noteHigh(_track) - _note) * g_semitone;
+		return std::clamp(noteHigh() - static_cast<int>(std::floor((_y - notesTop()) / semitone())), noteLow(),
+			noteHigh());
 	}
 
-	int SequencerModel::noteAt(const int _track, const float _y) const
+	SequencerModel::Rect SequencerModel::noteRect(const int _step) const
 	{
-		const auto n = noteHigh(_track) - static_cast<int>(std::floor((_y - notesTop(_track)) / g_semitone));
-		return std::clamp(n, noteLow(_track), noteHigh(_track));
-	}
-
-	SequencerModel::Rect SequencerModel::noteRect(const int _track, const int _step) const
-	{
-		const auto n = note(_track, _step);
-		if(n < 0 || notesHeight(_track) <= 0 || n < noteLow(_track) || n > noteHigh(_track))
+		const auto n = note(m_track, _step);
+		if(n < noteLow() || n > noteHigh() || n < 0 || !visible(_step))
 			return {};
-		return {stepX(_step) + 1.0f, noteY(_track, n) + 0.5f, std::max(1.0f, stepWidth() - 2.0f), g_semitone - 1.0f};
+		return {stepX(_step) + 1.0f, noteY(n) + 0.5f, std::max(1.0f, stepWidth() - 2.0f), semitone() - 1.0f};
 	}
 
-	SequencerModel::Rect SequencerModel::muteRect(const int _track) const
+	float SequencerModel::laneValueY(const int _value) const
 	{
-		// At the right of the lanes' sliders, the solo button's edge on theirs.
-		return {sliderX() + 15.0f, rowTop(_track) + (m_rowHeight - 15.0f) / 2, 18.0f, 15.0f};
+		return laneTop() + laneHeight() - static_cast<float>(_value) / g_maxValue * laneTravel();
 	}
 
-	SequencerModel::Rect SequencerModel::soloRect(const int _track) const
+	int SequencerModel::laneValueAt(const float _y) const
 	{
-		auto r = muteRect(_track);
-		r.x += 21.0f;
-		return r;
-	}
-
-	int SequencerModel::pageColumns() const
-	{
-		return (static_cast<int>(groups().size()) + 1) / 2;
-	}
-
-	float SequencerModel::pageGridWidth() const
-	{
-		return static_cast<float>(pageColumns()) * (g_pageToggle + 1.0f) - 1.0f;
-	}
-
-	float SequencerModel::columnWidth() const
-	{
-		// The toggles, then a page's panel, then room for the scroll bar.
-		return 6.0f + pageGridWidth() + 6.0f + g_slidersPerRow * (g_sliderWidth + g_sliderGap) - g_sliderGap + 6.0f + 9.0f;
-	}
-
-	SequencerModel::Rect SequencerModel::pageToggleRect(const int _track, const int _group) const
-	{
-		// At the column's left, two rows by the track's row, the groups in order across: on the MD Synth and Effects
-		// over Routing. Track -1's are in the ruler's row.
-		if(_group < 0 || _group > marksGroup() || _track < -1 || _track >= m_tracks)
-			return {};
-		const auto rowTopY = _track < 0 ? g_topBar : rowTop(_track);
-		const auto row = _track < 0 ? g_ruler : m_rowHeight;
-		const auto size = std::min(g_pageToggle, (row - 3.0f) / 2);
-		const auto c = static_cast<float>(_group % pageColumns());
-		const auto k = static_cast<float>(_group / pageColumns());
-		const auto top = rowTopY + (row - 2 * size - 1.0f) / 2;
-		return {timelineWidth() + 6.0f + c * (g_pageToggle + 1.0f), top + k * (size + 1.0f), g_pageToggle, size};
-	}
-
-	float SequencerModel::laneValueY(const float _laneTop, const int _value) const
-	{
-		return _laneTop + laneHeight() - g_laneMargin - static_cast<float>(_value) / g_maxValue * laneTravel();
-	}
-
-	int SequencerModel::laneValueAt(const float _laneTop, const float _y) const
-	{
-		const auto v = (_laneTop + laneHeight() - g_laneMargin - _y) / laneTravel() * g_maxValue;
+		const auto v = (laneTop() + laneHeight() - _y) / laneTravel() * g_maxValue;
 		return std::clamp(static_cast<int>(std::lround(v)), 0, static_cast<int>(g_maxValue));
 	}
 
-	SequencerModel::Rect SequencerModel::cell(const int _track, const int _step) const
+	// The column
+
+	SequencerModel::Rect SequencerModel::machineTitle() const
 	{
-		return {stepX(_step), rowTop(_track), stepWidth(), m_rowHeight};
+		return {columnX(), g_topBar + g_strip + 6.0f, 146.0f, 24.0f};
 	}
 
-	SequencerModel::Rect SequencerModel::trigRect(const int _track, const int _step) const
+	SequencerModel::Rect SequencerModel::kitSwitch() const
 	{
-		return {stepX(_step) + 1.0f, rowTop(_track) + 3.0f, std::max(1.0f, stepWidth() - 2.0f), m_rowHeight - 6.0f};
+		return {columnX() + columnWidth() - 126.0f, g_topBar + g_strip + 7.0f, 44.0f, 21.0f};
 	}
 
-	SequencerModel::Rect SequencerModel::sliderRect(const int _track, const int _lane) const
+	SequencerModel::Rect SequencerModel::trigsSwitch() const
 	{
-		if(_lane < 0 || _lane >= static_cast<int>(lanes(_track).size()))
+		const auto kit = kitSwitch();
+		return {kit.right(), kit.y, 82.0f, kit.h};
+	}
+
+	void SequencerModel::showGroupPage(const int _page)
+	{
+		m_groupPage = std::clamp(_page, 0, groupPages() - 1);
+	}
+
+	std::string SequencerModel::groupPageName(const int _page) const
+	{
+		return _page == 0 ? "Synth \xc2\xb7 Amp \xc2\xb7 Filter" : "Effects \xc2\xb7 LFO 1\xe2\x80\x93" "3";
+	}
+
+	SequencerModel::Rect SequencerModel::groupPageRect(const int _page) const
+	{
+		if(groupPages() < 2)
 			return {};
-		const auto h = std::min(g_sliderHeight, laneHeight() - 4.0f);
-		return {sliderX(), laneTop(_track, _lane) + (laneHeight() - h) / 2, g_sliderWidth, h};
+		return {columnX() + static_cast<float>(_page) * (g_sliderWidth + g_sliderGap), g_topBar + g_strip + 64.0f,
+			g_sliderWidth, 19.0f};
 	}
 
-	std::vector<SequencerModel::Page> SequencerModel::layPages(const int _track) const
+	std::vector<int> SequencerModel::shownGroups() const
 	{
-		// From the track's top: each page a panel, the pages stacked. A slider sits where its knob is on the machine,
-		// A to D across the top and E to H below, so a machine without some knobs leaves gaps.
-		std::vector<Page> out;
-		const auto& v = trackView(_track);
-		if(!v.open)
-			return out;
-		auto y = 2.0f;
-		for(const auto g : v.pages)
+		if(!hasNotes())
+			return {0, 1, 2};
+		return m_groupPage == 0 ? std::vector<int>{0, 1, 2} : std::vector<int>{3, 4, 5, 6};
+	}
+
+	namespace
+	{
+		constexpr float g_groupTitle = 18.0f;
+		constexpr float g_groupSpace = 6.0f;
+
+		// Where the groups start, and from one row of sliders to the next, so that they fill the column.
+		struct GroupLayout
 		{
-			const auto ps = slots(_track, g);
-			if(ps.empty())
-				continue;
-			Page page;
-			page.group = g;
-			const auto first = groups()[g].first;
-			int rows = 0;
-			for(const auto p : ps)
-				rows = std::max(rows, (p - first) / g_slidersPerRow + 1);
-			page.panel = {timelineWidth() + 6.0f + pageGridWidth() + 6.0f, y, g_slidersPerRow * (g_sliderWidth + g_sliderGap) - g_sliderGap + 6.0f,
-				g_pageRow * static_cast<float>(rows) + g_sliderGap};
-			for(const auto p : ps)
-			{
-				const auto c = static_cast<float>((p - first) % g_slidersPerRow);
-				const auto k = static_cast<float>((p - first) / g_slidersPerRow);
-				page.sliders.push_back({p, {page.panel.x + 3.0f + c * (g_sliderWidth + g_sliderGap),
-					y + g_sliderGap + k * g_pageRow, g_sliderWidth, g_sliderHeight}});
-			}
-			y = page.panel.bottom() + g_pageGap;
-			out.push_back(std::move(page));
-		}
-		return out;
-	}
+			float top = 0;
+			float pitch = 0;
+			float height() const { return g_groupTitle + 4 * pitch + g_groupSpace; }
+		};
 
-	float SequencerModel::pagesHeight(const int _track) const
-	{
-		if(_track < 0 || _track >= m_tracks)
-			return 0.0f;
-		const auto& ps = m_pages[static_cast<size_t>(_track)];
-		if(ps.empty())
-			return 0.0f;
-		return ps.back().panel.bottom() + 2.0f - ps.front().panel.y + 2.0f;
-	}
-
-	std::vector<SequencerModel::Page> SequencerModel::pages(const int _track) const
-	{
-		if(_track < 0 || _track >= m_tracks)
-			return {};
-		auto out = m_pages[static_cast<size_t>(_track)];
-		for(auto& page : out)
+		GroupLayout groupLayout(const SequencerModel& _model)
 		{
-			page.panel.y -= m_scroll;
-			for(auto& k : page.sliders)
-				k.rect.y -= m_scroll;
+			GroupLayout l;
+			l.top = SequencerModel::g_topBar + SequencerModel::g_strip + (_model.groupPages() > 1 ? 88.0f : 62.0f);
+			const auto count = static_cast<float>(_model.shownGroups().size());
+			const auto room = _model.height() - l.top - 2.0f;
+			l.pitch = std::min(27.0f, (room / count - g_groupTitle - g_groupSpace) / 4);
+			return l;
 		}
-		return out;
 	}
 
-	float SequencerModel::maxScroll() const
+	SequencerModel::Rect SequencerModel::groupTitle(const int _group) const
 	{
-		return std::max(0.0f, m_contentBottom - rowsBottom());
-	}
-
-	void SequencerModel::scrollBy(const float _dy)
-	{
-		m_scroll = std::clamp(m_scroll + _dy, 0.0f, maxScroll());
-	}
-
-	SequencerModel::Rect SequencerModel::scrollTrack() const
-	{
-		if(maxScroll() <= 0)
+		const auto shown = shownGroups();
+		const auto it = std::find(shown.begin(), shown.end(), _group);
+		if(it == shown.end())
 			return {};
-		return {m_width - 6.0f, rowsTop() + 2.0f, 3.0f, rowsBottom() - rowsTop() - 4.0f};
+		const auto l = groupLayout(*this);
+		return {columnX(), l.top + static_cast<float>(it - shown.begin()) * l.height(), columnWidth(), g_groupTitle};
 	}
 
-	SequencerModel::Rect SequencerModel::scrollThumb() const
+	SequencerModel::Rect SequencerModel::sliderRect(const int _param) const
 	{
-		const auto track = scrollTrack();
-		if(track.empty())
+		if(_param == levelParam())
+			return {columnX(), g_topBar + g_strip + 35.0f, columnWidth(), 22.0f};
+		if(_param < 0 || label(m_track, _param).empty())
 			return {};
-		const auto room = rowsBottom() - rowsTop();
-		const auto content = m_contentBottom - rowsTop();
-		const auto h = std::max(24.0f, track.h * room / content);
-		return {track.x, track.y + m_scroll / maxScroll() * (track.h - h), track.w, h};
+		const auto title = groupTitle(_param / g_groupSize);
+		if(title.empty())
+			return {};
+		const auto pitch = groupLayout(*this).pitch;
+		const auto i = _param % g_groupSize;
+		return {title.x + static_cast<float>(i % g_slidersPerRow) * (g_sliderWidth + g_sliderGap),
+			title.bottom() + static_cast<float>(i / g_slidersPerRow) * pitch, g_sliderWidth, std::min(22.0f, pitch - 3.0f)};
 	}
 
-	SequencerModel::Rect SequencerModel::playButton() const
+	SequencerModel::Rect SequencerModel::viewTab(const ViewTab _tab)
 	{
-		return {132.0f, 10.0f, 32.0f, 24.0f};
-	}
-
-	SequencerModel::Rect SequencerModel::panelButton() const
-	{
-		return {m_width - 16.0f - 64.0f, 10.0f, 64.0f, 24.0f};
-	}
-
-	SequencerModel::Rect SequencerModel::redoButton() const
-	{
-		// Room for the lock count between it and Panel.
-		const auto panel = panelButton();
-		return {panel.x - 16.0f - 92.0f - 12.0f - 28.0f, panel.y, 28.0f, panel.h};
-	}
-
-	SequencerModel::Rect SequencerModel::undoButton() const
-	{
-		auto r = redoButton();
-		r.x -= r.w + 4.0f;
-		return r;
+		const auto all = viewTabs();
+		return {all.x + static_cast<float>(_tab) * all.w / 3 + 1.0f, all.y + 1.0f, all.w / 3 - 2.0f, all.h - 2.0f};
 	}
 
 	SequencerModel::Hit SequencerModel::hitTest(const float _x, const float _y) const
@@ -1466,7 +1211,7 @@ namespace mdJucePlugin
 				return hit;
 			}
 			hit.kind = HitKind::MenuInside;
-			hit.track = m_menu->track;
+			hit.track = m_track;
 			// A column's heading only names it.
 			for(const auto& c : columns)
 			{
@@ -1481,162 +1226,196 @@ namespace mdJucePlugin
 			}
 			return hit;
 		}
-
-		if(m_patternsOpen)
-			return patternsHit(_x, _y);
 		if(m_machinesTrack >= 0)
 			return machinesHit(_x, _y);
-
 		if(_y < g_topBar)
-		{
-			if(playButton().contains(_x, _y))
-				hit.kind = HitKind::PlayButton;
-			else if(panelButton().contains(_x, _y))
-				hit.kind = HitKind::PanelButton;
-			else if(undoButton().contains(_x, _y))
-				hit.kind = HitKind::UndoButton;
-			else if(redoButton().contains(_x, _y))
-				hit.kind = HitKind::RedoButton;
-			else
-				hit = patternsBarHit(_x, _y);
-			return hit;
-		}
+			return topBarHit(_x, _y);
+		if(_y < g_topBar + g_strip)
+			return stripHit(_x, _y);
 		if(_y >= m_height || !hasView())
 			return hit;
-
-		// The ruler's row, for every track: the arrow opens or closes them all, the sliders icon chooses lanes for
-		// all, and the page toggles show pages on all.
+		if(_x >= timelineWidth())
+			return columnHit(_x, _y);
 		if(_y < rowsTop())
 		{
-			if(_x < 28.0f)
-				hit.kind = HitKind::Fold;
-			else if(_x >= soloRect(0).right() + 1.0f && _x < timelineWidth())
+			if(followButton().contains(_x, _y))
+				hit.kind = HitKind::Follow;
+			for(int p = 0; p < stepPages() && stepPages() > 1; ++p)
 			{
-				hit.kind = HitKind::Choice;
-				hit.bottom = rowsTop();
-			}
-			for(int g = 0; g <= marksGroup() && hit.kind == HitKind::None; ++g)
-			{
-				if(!pageToggleRect(-1, g).contains(_x, _y))
+				if(!stepPageRect(p).contains(_x, _y))
 					continue;
-				for(int t = 0; t < m_tracks && hit.kind == HitKind::None; ++t)
-				{
-					if(!hasGroup(t, g))
-						continue;
-					hit.kind = HitKind::Page;
-					hit.group = g;
-				}
+				hit.kind = HitKind::StepPage;
+				hit.param = p;
 			}
 			return hit;
 		}
+		return _y < rowsBottom() ? rowHit(_x, _y) : toolsHit(_x, _y);
+	}
 
-		// The pages' column.
-		if(_x >= timelineWidth())
-		{
-			for(int t = 0; t < m_tracks; ++t)
-			{
-				if(_y < rowTop(t) || _y >= trackBottom(t))
-					continue;
-				for(int g = 0; g <= marksGroup(); ++g)
-				{
-					if(!pageToggleRect(t, g).contains(_x, _y) || !hasGroup(t, g))
-						continue;
-					hit.kind = HitKind::Page;
-					hit.track = t;
-					hit.group = g;
-					return hit;
-				}
-				for(const auto& page : pages(t))
-				{
-					for(const auto& k : page.sliders)
-					{
-						if(!k.rect.contains(_x, _y))
-							continue;
-						hit.kind = HitKind::Slider;
-						hit.track = t;
-						hit.param = k.param;
-						return hit;
-					}
-				}
-				return hit;
-			}
+	SequencerModel::Hit SequencerModel::topBarHit(const float _x, const float _y) const
+	{
+		const auto on = [&](const Rect& _r) { return _r.contains(_x, _y); };
+		Hit hit;
+		if(on(playButton()))
+			hit.kind = HitKind::PlayButton;
+		else if(on(viewTab(ViewTab::Panel)))
+			hit.kind = HitKind::PanelButton;
+		else if(on(viewTab(ViewTab::Mixer)))
+			hit.kind = HitKind::MixerButton;
+		else if(on(undoButton()))
+			hit.kind = HitKind::UndoButton;
+		else if(on(redoButton()))
+			hit.kind = HitKind::RedoButton;
+		else if(!hasView())
 			return hit;
-		}
+		else if(on(lengthBox()))
+			hit.kind = HitKind::Length;
+		else if(on(speedBox()))
+			hit.kind = HitKind::Speed;
+		else if(on(swingBox()))
+			hit.kind = HitKind::Swing;
+		else if(on(accentBox()))
+			hit.kind = HitKind::Accent;
+		else if(on(tempoBox()))
+			hit.kind = HitKind::Tempo;
+		return hit;
+	}
 
-		for(const auto& item : m_items)
+	SequencerModel::Hit SequencerModel::stripHit(const float _x, const float _y) const
+	{
+		Hit hit;
+		for(int b = 0; b < g_patterns / g_patternColumns; ++b)
 		{
-			const auto y = item.y - m_scroll;
-			if(_y < y || _y >= y + item.h)
+			if(!bankRect(b).contains(_x, _y))
 				continue;
-			hit.track = item.track;
-			const auto inSteps = _x >= g_gutter && _x < g_gutter + stepsWidth();
-			const auto inColumn = _x >= g_gutter + stepsWidth() && _x < timelineWidth();	// buttons and lanes' sliders
-			const auto step = std::clamp(static_cast<int>((_x - g_gutter) / stepWidth()), 0, steps() - 1);
-			if(item.param == -1)
-			{
-				if(_x < 28.0f)
-					hit.kind = HitKind::Fold;
-				else if(machineArrow(item.track).contains(_x, _y))
-					hit.kind = HitKind::Machine;
-				else if(_x < g_gutter)
-					hit.kind = HitKind::Name;
-				else if(inSteps)
-				{
-					hit.kind = HitKind::Cell;
-					hit.step = step;
-				}
-				else if(muteRect(item.track).contains(_x, _y))
-					hit.kind = HitKind::Mute;
-				else if(soloRect(item.track).contains(_x, _y))
-					hit.kind = HitKind::Solo;
-				else if(inColumn && _x >= soloRect(item.track).right() + 1.0f)
-				{
-					hit.kind = HitKind::Choice;
-					hit.bottom = y + item.h;
-				}
-				else
-					hit = {};
-				return hit;
-			}
-			if(item.param == g_marks)
-			{
-				const auto row = std::clamp(static_cast<int>((_y - y) / g_markRow), 0, markRows() - 1);
-				hit.param = static_cast<int>(markFlag(row));
-				if(inSteps)
-				{
-					hit.kind = HitKind::Mark;
-					hit.step = step;
-				}
-				else if(markAllRect(item.track, row).contains(_x, _y))
-					hit.kind = HitKind::MarkAll;
-				else
-					hit = {};
-				return hit;
-			}
-			if(item.param == g_notes)
-			{
-				if(inSteps)
-				{
-					hit.kind = HitKind::Note;
-					hit.step = step;
-					hit.param = noteAt(item.track, _y);
-				}
-				else
-					hit = {};
-				return hit;
-			}
-			hit.param = item.param;
-			if(inSteps && trig(item.track, step))
-			{
-				hit.kind = HitKind::Lane;
-				hit.step = step;
-			}
-			else if(inColumn)
-				hit.kind = HitKind::Slider;
-			else
-				hit = {};
+			hit.kind = HitKind::Bank;
+			hit.param = b;
 			return hit;
 		}
+		for(int p = m_bank * g_patternColumns; p < (m_bank + 1) * g_patternColumns; ++p)
+		{
+			const auto c = patternCell(p);
+			if(!c.contains(_x, _y))
+				continue;
+			hit.kind = _x < c.x + g_patternLaunch ? HitKind::PatternLaunch : HitKind::PatternCell;
+			hit.pattern = p;
+			return hit;
+		}
+		return hit;
+	}
+
+	SequencerModel::Hit SequencerModel::columnHit(const float _x, const float _y) const
+	{
+		Hit hit;
+		hit.track = m_track;
+		if(machineTitle().contains(_x, _y))
+			hit.kind = HitKind::Machine;
+		else if(kitSwitch().contains(_x, _y))
+			hit.kind = HitKind::KitSwitch;
+		else if(trigsSwitch().contains(_x, _y))
+			hit.kind = HitKind::TrigsSwitch;
+		else if(sliderRect(levelParam()).contains(_x, _y))
+		{
+			hit.kind = HitKind::Slider;
+			hit.param = levelParam();
+		}
+		if(hit.kind != HitKind::None)
+			return hit;
+		for(int p = 0; p < groupPages(); ++p)
+		{
+			if(!groupPageRect(p).contains(_x, _y))
+				continue;
+			hit.kind = HitKind::GroupPage;
+			hit.param = p;
+			return hit;
+		}
+		for(const auto g : shownGroups())
+		{
+			for(const auto p : slots(m_track, g))
+			{
+				if(!sliderRect(p).contains(_x, _y))
+					continue;
+				hit.kind = HitKind::Slider;
+				hit.param = p;
+				return hit;
+			}
+		}
+		return {};
+	}
+
+	SequencerModel::Hit SequencerModel::rowHit(const float _x, const float _y) const
+	{
+		Hit hit;
+		hit.track = std::clamp(static_cast<int>((_y - rowsTop()) / rowHeight()), 0, m_tracks - 1);
+		if(_x >= g_gutter && _x < stepX(endStep()))
+		{
+			hit.kind = HitKind::Cell;
+			hit.step = stepAt(_x);
+		}
+		else if(_x >= g_gutter)
+			return {};
+		else if(muteRect(hit.track).contains(_x, _y))
+			hit.kind = HitKind::Mute;
+		else if(soloRect(hit.track).contains(_x, _y))
+			hit.kind = HitKind::Solo;
+		else if(machineArrow(hit.track).contains(_x, _y))
+			hit.kind = HitKind::Machine;
+		else
+			hit.kind = HitKind::Name;
+		return hit;
+	}
+
+	SequencerModel::Hit SequencerModel::toolsHit(const float _x, const float _y) const
+	{
+		// The buttons under the tracks, the marks, the notes and the lane: the current track's.
+		Hit hit;
+		hit.track = m_track;
+		const auto inSteps = _x >= g_gutter && _x < stepX(endStep());
+		if(_y < marksTop())
+		{
+			const std::pair<Rect, HitKind> buttons[] = {{scopeButton(), HitKind::Scope}, {copyButton(), HitKind::Copy},
+				{pasteButton(), HitKind::Paste}, {clearButton(), HitKind::Clear}, {earlierButton(), HitKind::Earlier},
+				{laterButton(), HitKind::Later}, {laneMenuButton(), HitKind::LaneMenu}};
+			for(const auto& b : buttons)
+				if(b.first.contains(_x, _y))
+					hit.kind = b.second;
+			for(const auto& c : chips())
+			{
+				if(!c.rect.contains(_x, _y))
+					continue;
+				hit.kind = HitKind::Chip;
+				hit.param = c.param;
+			}
+			return hit.kind == HitKind::None ? Hit{} : hit;
+		}
+		if(_y < marksTop() + g_markRow * static_cast<float>(markRows()))
+		{
+			const auto row = std::clamp(static_cast<int>((_y - marksTop()) / g_markRow), 0, markRows() - 1);
+			hit.param = static_cast<int>(markFlag(row));
+			if(inSteps)
+			{
+				hit.kind = HitKind::Mark;
+				hit.step = stepAt(_x);
+				return hit;
+			}
+			if(!markAllRect(row).contains(_x, _y))
+				return {};
+			hit.kind = HitKind::MarkAll;
+			return hit;
+		}
+		if(!inSteps)
+			return {};
+		hit.step = stepAt(_x);
+		if(hasNotes() && _y >= notesTop() && _y < notesTop() + notesHeight())
+		{
+			hit.kind = HitKind::Note;
+			hit.param = noteAt(_y);
+			return hit;
+		}
+		if(_y < laneTop() || !trig(m_track, hit.step))
+			return {};
+		hit.kind = HitKind::Lane;
+		hit.param = param();
 		return hit;
 	}
 
@@ -1911,8 +1690,9 @@ namespace mdJucePlugin
 	// Copy, paste and moving
 
 	std::optional<std::vector<md::RamEdit>> SequencerModel::placeEdits(const std::vector<Placed>& _place,
-		const std::vector<Trig>& _clear) const
+		const std::vector<Trig>& _clear, const bool _swingStays) const
 	{
+		constexpr uint8_t swing = 1 << static_cast<int>(md::RamFlag::Swing);
 		Change change;
 		change.pattern = m_view.pattern;
 		const auto at = [&](const int _track, const int _step) -> StepChange&
@@ -1925,13 +1705,21 @@ namespace mdJucePlugin
 			return change.steps.back();
 		};
 		for(const auto& c : _clear)
-			at(c.track, c.step).after = {};
+		{
+			auto& change = at(c.track, c.step);
+			change.after = {};
+			if(_swingStays)
+				change.after.marks = change.before.marks & swing;
+		}
 		for(const auto& p : _place)
 		{
 			if(p.track < 0 || p.track >= m_tracks || p.step < 0 || p.step >= steps() || !p.state.trig)
 				continue;
-			auto& after = at(p.track, p.step).after;
+			auto& to = at(p.track, p.step);
+			auto& after = to.after;
 			after = p.state;
+			if(_swingStays)
+				after.marks = static_cast<uint8_t>((after.marks & ~swing) | (to.before.marks & swing));
 			if(!hasNotes())
 				after.note = -1;
 			else
@@ -1960,25 +1748,100 @@ namespace mdJucePlugin
 		return restore(change, false).edits;
 	}
 
+	std::string SequencerModel::scopeName() const
+	{
+		switch(scope())
+		{
+		case Scope::Trigs:
+			return std::to_string(m_picked.size()) + (m_picked.size() == 1 ? " trig" : " trigs");
+		case Scope::Track:
+			return "Track " + panelName(m_track);
+		case Scope::Pattern:
+			return "Pattern";
+		}
+		return {};
+	}
+
+	void SequencerModel::toggleScope()
+	{
+		if(scope() == Scope::Trigs)
+			clearSelection();
+		else
+			m_wholePattern = !m_wholePattern;
+	}
+
+	std::vector<SequencerModel::Trig> SequencerModel::scopeTrigs() const
+	{
+		if(scope() == Scope::Trigs)
+			return m_picked;
+		std::vector<Trig> out;
+		for(int t = 0; t < m_tracks; ++t)
+			for(int s = 0; s < steps() && (m_wholePattern || t == m_track); ++s)
+				if(trig(t, s))
+					out.push_back({t, s});
+		return out;
+	}
+
+	void SequencerModel::setCursor(const int _track, const int _step)
+	{
+		if(_track >= 0 && _track < m_tracks && _step >= 0 && _step < steps())
+			m_cursor = Trig{_track, _step};
+	}
+
+	bool SequencerModel::copy()
+	{
+		if(!hasView())
+			return false;
+		if(scope() == Scope::Trigs)
+			return copySelection();
+		m_clipboard.clear();
+		m_clipboardScope = scope();
+		for(const auto& t : scopeTrigs())
+			m_clipboard.push_back({m_wholePattern ? t.track : 0, t.step, stepState(t.track, t.step)});
+		return true;
+	}
+
 	bool SequencerModel::copySelection()
 	{
 		if(m_picked.empty())
 			return false;
-		auto t0 = m_tracks, s0 = 64;
+		auto t0 = m_tracks, s0 = 64, s1 = 0;
 		for(const auto& p : m_picked)
 		{
 			t0 = std::min(t0, p.track);
 			s0 = std::min(s0, p.step);
+			s1 = std::max(s1, p.step);
 		}
 		m_clipboard.clear();
+		m_clipboardScope = Scope::Trigs;
 		for(const auto& p : m_picked)
 			m_clipboard.push_back({p.track - t0, p.step - s0, stepState(p.track, p.step)});
+		const auto next = s0 + (s1 - s0 + 4) / 4 * 4;
+		setCursor(t0, next < steps() ? next : s0);
 		return true;
 	}
 
 	std::optional<std::vector<md::RamEdit>> SequencerModel::pasteEdits()
 	{
-		if(m_clipboard.empty() || !m_cursor || !hasView())
+		if(!m_clipboardScope || !hasView())
+			return std::vector<md::RamEdit>{};
+		if(*m_clipboardScope != Scope::Trigs)
+		{
+			const auto all = *m_clipboardScope == Scope::Pattern;
+			std::vector<Placed> place;
+			for(const auto& c : m_clipboard)
+				place.push_back({all ? c.track : m_track, c.step, c.state});
+			std::vector<Trig> clear;
+			for(int t = 0; t < m_tracks; ++t)
+				for(int s = 0; s < steps() && (all || t == m_track); ++s)
+					if(trig(t, s))
+						clear.push_back({t, s});
+			auto edits = placeEdits(place, clear, true);
+			if(edits)
+				clearSelection();
+			return edits;
+		}
+		if(!m_cursor)
 			return std::vector<md::RamEdit>{};
 		std::vector<Placed> place;
 		std::vector<Trig> landed;
@@ -2002,13 +1865,26 @@ namespace mdJucePlugin
 		return edits;
 	}
 
-	std::vector<md::RamEdit> SequencerModel::deleteEdits()
+	std::vector<md::RamEdit> SequencerModel::clearEdits()
 	{
 		std::vector<md::RamEdit> edits;
-		for(const auto& p : m_picked)
+		for(const auto& p : scopeTrigs())
 			edits.push_back(trigEdit(p.track, p.step, false));
 		clearSelection();
 		return edits;
+	}
+
+	std::optional<std::vector<md::RamEdit>> SequencerModel::shiftEdits(const int _steps)
+	{
+		if(scope() == Scope::Trigs)
+			return moveEdits(0, _steps, false);
+		// Swing belongs to the places of the beat, not to the trigs: it stays.
+		const auto trigs = scopeTrigs();
+		const auto n = steps();
+		std::vector<Placed> place;
+		for(const auto& t : trigs)
+			place.push_back({t.track, ((t.step + _steps) % n + n) % n, stepState(t.track, t.step)});
+		return placeEdits(place, trigs, true);
 	}
 
 	void SequencerModel::clampMove(int& _tracks, int& _steps) const
@@ -2072,7 +1948,10 @@ namespace mdJucePlugin
 		if(_pattern == m_shownPattern)
 			m_follow = true;
 		if(m_follow)
+		{
 			m_shownPattern = _pattern;
+			m_bank = _pattern / g_patternColumns;
+		}
 	}
 
 	void SequencerModel::showPattern(const int _pattern)
@@ -2081,7 +1960,7 @@ namespace mdJucePlugin
 			return;
 		m_shownPattern = _pattern;
 		m_follow = _pattern == m_machinePattern;
-		m_patternsOpen = false;
+		m_bank = _pattern / g_patternColumns;
 	}
 
 	int SequencerModel::watchedPattern() const
@@ -2096,37 +1975,28 @@ namespace mdJucePlugin
 		m_cued = _pattern == m_machinePattern ? -1 : _pattern;
 	}
 
-	void SequencerModel::openPatterns()
+	void SequencerModel::showBank(const int _bank)
 	{
-		m_patternsOpen = true;
-		m_menu.reset();
-		m_machinesTrack = -1;
+		m_bank = std::clamp(_bank, 0, g_patterns / g_patternColumns - 1);
 	}
 
-	SequencerModel::Rect SequencerModel::followButton() const
+	SequencerModel::Rect SequencerModel::bankRect(const int _bank) const
 	{
-		if(m_follow || m_machinePattern < 0)
+		return {12.0f + 21.0f * static_cast<float>(_bank), g_topBar + 5.0f, 19.0f, 20.0f};
+	}
+
+	SequencerModel::Rect SequencerModel::patternCell(const int _pattern) const
+	{
+		if(_pattern < 0 || _pattern >= g_patterns || _pattern / g_patternColumns != m_bank)
 			return {};
-		return {followButtonX(), 10.0f, 52.0f, 24.0f};
+		return {g_gutter + 1.0f + 38.0f * static_cast<float>(_pattern % g_patternColumns), g_topBar + 5.0f, 36.0f, 20.0f};
 	}
 
 	SequencerModel::Rect SequencerModel::accentBox() const
 	{
 		if(hasNotes())
 			return {};
-		return {440.0f, 10.0f, 62.0f, 24.0f};
-	}
-
-	SequencerModel::Rect SequencerModel::tempoBox() const
-	{
-		const auto undo = undoButton();
-		return {undo.x - 12.0f - 80.0f, undo.y, 80.0f, undo.h};
-	}
-
-	SequencerModel::Rect SequencerModel::midiButton() const
-	{
-		const auto undo = undoButton();
-		return {undo.x - 12.0f - 80.0f - 8.0f - 44.0f, undo.y, 44.0f, undo.h};
+		return {428.0f, 10.0f, 68.0f, 24.0f};
 	}
 
 	const char* SequencerModel::speedName(const int _speed)
@@ -2172,8 +2042,7 @@ namespace mdJucePlugin
 		if(_track < 0 || _track >= m_tracks || !hasView())
 			return;
 		m_machinesTrack = _track;
-		m_menu.reset();
-		m_patternsOpen = false;
+		m_menu = false;
 	}
 
 	int SequencerModel::machineId(const int _track) const
@@ -2187,7 +2056,7 @@ namespace mdJucePlugin
 	{
 		if(_track < 0 || _track >= m_tracks || !hasView())
 			return {};
-		return {g_gutter - 14.0f, rowTop(_track) + (m_rowHeight - 16.0f) / 2, 12.0f, 16.0f};
+		return {92.0f, rowTop(_track) + (rowHeight() - 16.0f) / 2, 12.0f, 16.0f};
 	}
 
 	namespace
@@ -2395,7 +2264,7 @@ namespace mdJucePlugin
 
 		// Under the track's row, kept on the board.
 		const auto t = std::max(m_machinesTrack, 0);
-		auto menuTop = rowTop(t) + m_rowHeight;
+		auto menuTop = rowTop(t) + rowHeight();
 		if(menuTop + height > m_height - 8.0f)
 			menuTop = std::max(g_topBar + 2.0f, rowTop(t) - height);
 		if(menuTop + height > m_height - 8.0f)
@@ -2455,81 +2324,6 @@ namespace mdJucePlugin
 				continue;
 			hit.kind = HitKind::MachineCell;
 			hit.param = c.id;
-			break;
-		}
-		return hit;
-	}
-
-	SequencerModel::Rect SequencerModel::patternsRect() const
-	{
-		const auto groups = static_cast<float>(g_patternColumns / 4 - 1);
-		const auto width = 2 * g_menuPad + g_patternCellWidth * g_patternColumns + g_patternGap * (g_patternColumns - 1)
-			+ g_patternGroupGap * groups;
-		const auto rows = static_cast<float>(g_patterns / g_patternColumns);
-		const auto height = 2 * g_menuPad + g_menuTitle + g_patternCellHeight * rows + g_patternGap * (rows - 1);
-		const auto left = std::max(8.0f, std::min(launchButton().x - g_menuPad, m_width - width - 8.0f));
-		return {left, g_topBar + 2.0f, width, height};
-	}
-
-	SequencerModel::Rect SequencerModel::patternCell(const int _pattern) const
-	{
-		if(_pattern < 0 || _pattern >= g_patterns)
-			return {};
-		const auto r = patternsRect();
-		const auto column = _pattern % g_patternColumns;
-		const auto row = static_cast<float>(_pattern / g_patternColumns);
-		const auto x = r.x + g_menuPad + static_cast<float>(column) * (g_patternCellWidth + g_patternGap)
-			+ static_cast<float>(column / 4) * g_patternGroupGap;
-		const auto y = r.y + g_menuPad + g_menuTitle + row * (g_patternCellHeight + g_patternGap);
-		return {x, y, g_patternCellWidth, g_patternCellHeight};
-	}
-
-	SequencerModel::Hit SequencerModel::patternsBarHit(const float _x, const float _y) const
-	{
-		Hit hit;
-		if(launchButton().contains(_x, _y) && shownPattern() >= 0)
-		{
-			hit.kind = HitKind::Launch;
-			hit.pattern = shownPattern();
-		}
-		else if(patternButton().contains(_x, _y))
-			hit.kind = HitKind::Patterns;
-		else if(lengthBox().contains(_x, _y) && hasView())
-			hit.kind = HitKind::Length;
-		else if(followButton().contains(_x, _y))
-		{
-			hit.kind = HitKind::Follow;
-			hit.pattern = m_machinePattern;
-		}
-		else if(!hasView())
-			return hit;
-		else if(speedBox().contains(_x, _y))
-			hit.kind = HitKind::Speed;
-		else if(swingBox().contains(_x, _y))
-			hit.kind = HitKind::Swing;
-		else if(accentBox().contains(_x, _y))
-			hit.kind = HitKind::Accent;
-		else if(tempoBox().contains(_x, _y))
-			hit.kind = HitKind::Tempo;
-		return hit;
-	}
-
-	SequencerModel::Hit SequencerModel::patternsHit(const float _x, const float _y) const
-	{
-		Hit hit;
-		if(!patternsRect().contains(_x, _y))
-		{
-			hit.kind = HitKind::MenuOutside;
-			return hit;
-		}
-		hit.kind = HitKind::MenuInside;
-		for(int p = 0; p < g_patterns; ++p)
-		{
-			const auto cell = patternCell(p);
-			if(!cell.contains(_x, _y))
-				continue;
-			hit.kind = _x < cell.x + g_patternLaunch ? HitKind::PatternLaunch : HitKind::PatternCell;
-			hit.pattern = p;
 			break;
 		}
 		return hit;

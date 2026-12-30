@@ -436,6 +436,14 @@ namespace mdJucePlugin
 				offerMidiChannel();
 				return m_controller.sendTrackMute(_track, _muted);
 			});
+		const auto standard = [this](const int _track, const int _param)
+		{
+			const auto level = getModel() == md::MachineModel::Monomachine ? 56 : 24;
+			if(_param == level)
+				return static_cast<int>(panelDefaults::level(getModel()));
+			const auto machine = m_sequencerView->model().view().kit.machines[static_cast<size_t>(_track)];
+			return static_cast<int>(panelDefaults::parameter(getModel(), machine, _param));
+		};
 		m_mixerView = std::make_unique<MixerView>(*m_sequencerView, *document, press,
 			[this]
 			{
@@ -445,15 +453,16 @@ namespace mdJucePlugin
 			{
 				setMixerViewOpen(true);
 			},
-			setKit, setTempo,
-			[this](const int _track, const int _param)
-			{
-				const auto level = getModel() == md::MachineModel::Monomachine ? 56 : 24;
-				if(_param == level)
-					return static_cast<int>(panelDefaults::level(getModel()));
-				const auto machine = m_sequencerView->model().view().kit.machines[static_cast<size_t>(_track)];
-				return static_cast<int>(panelDefaults::parameter(getModel(), machine, _param));
-			});
+			setKit, setTempo, standard);
+		m_mixerView->setOpenBoard([this]
+		{
+			setSequencerViewOpen(true);
+		});
+		m_sequencerView->setOpenMixer([this]
+		{
+			setMixerViewOpen(true);
+		});
+		m_sequencerView->setDefault(standard);
 		m_sequencerView->setSelectPattern([this](const int _pattern)
 		{
 			m_controller.selectPattern(_pattern);

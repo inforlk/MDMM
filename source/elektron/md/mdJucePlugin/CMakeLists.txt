@@ -42,6 +42,7 @@ set(SOURCES
 	mdSequencerModel.cpp mdSequencerModel.h
 	mdBoardButton.cpp mdBoardButton.h
 	mdBoardStyle.h
+	mdMeterLights.cpp mdMeterLights.h
 	mdMixerView.cpp mdMixerView.h
 	mdSequencerView.cpp mdSequencerView.h
 	mdPluginProcessor.cpp mdPluginProcessor.h
