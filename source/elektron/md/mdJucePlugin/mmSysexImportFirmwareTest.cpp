@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <string>
 
 // The Monomachine takes a file without anyone touching its menus: the plug-in opens the receive windows, the machine
@@ -199,7 +200,8 @@ namespace
 	void verify(const std::string& _romPath, const std::string& _file)
 	{
 		// Two kits of another machine, each to go into the slot of the other.
-		md::Hardware donor(load(_romPath), _romPath, g_model);
+		const auto donorMachine = std::make_unique<md::Hardware>(load(_romPath), _romPath, g_model);
+		auto& donor = *donorMachine;
 		while(!donor.isFirmwareMidiReady() || !donor.isAudioReady())
 			donor.advance(64);
 		for(int i = 0; i < 44100 * 10 / 64; ++i)
