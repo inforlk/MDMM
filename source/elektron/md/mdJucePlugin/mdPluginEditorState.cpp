@@ -304,11 +304,11 @@ namespace mdJucePlugin
 			const auto wanted = processor.wantsTrackOutputs();
 			juceRmlUi::Menu tracks;
 			tracks.addEntry("Off", true, !wanted, [&processor] { processor.setWantsTrackOutputs(false); });
-			tracks.addEntry("One Stereo Output Per Track", true, wanted,
+			tracks.addEntry("One Stereo Output per Track", true, wanted,
 				[&processor] { processor.setWantsTrackOutputs(true); });
 			tracks.addSeparator();
 			tracks.addEntry(wanted == processor.hasTrackOutputs() ? "For Plug-ins Loaded From Now On"
-				: "Load The Plug-in Again To Use This Setting", false, false, {});
+				: "Load the Plug-in Again to Use This Setting", false, false, {});
 			_menu.addSubMenu("Track Outputs", std::move(tracks));
 		}
 		if(processor.getModel() == md::MachineModel::Machinedrum)
@@ -397,9 +397,9 @@ namespace mdJucePlugin
 				});
 			});
 		};
-		addExport("Save Current Kit To SysEx File...", md::SysexDumpScope::CurrentKit);
-		addExport("Save Current Pattern To SysEx File...", md::SysexDumpScope::CurrentPattern);
-		addExport("Save All Kits, Patterns, Songs And Globals...", md::SysexDumpScope::AllUserData);
+		addExport("Save Current Kit to SysEx File...", md::SysexDumpScope::CurrentKit);
+		addExport("Save Current Pattern to SysEx File...", md::SysexDumpScope::CurrentPattern);
+		addExport("Save All Kits, Patterns, Songs and Globals...", md::SysexDumpScope::AllUserData);
 		sysex.addEntry(editor->getSysexRecordingMenuText(),
 			recording || !active, false, [editor, recording, exporting]
 			{

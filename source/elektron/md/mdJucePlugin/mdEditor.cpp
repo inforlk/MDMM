@@ -2385,9 +2385,9 @@ namespace mdJucePlugin
 			|| progress->state == md::MidiSysexTransferState::NegotiatingTurbo)
 			return "Cancel SysEx Transfer - Negotiating TurboMIDI...";
 		if(progress->state == md::MidiSysexTransferState::WaitingForReceiveMode)
-			return "Cancel SysEx Transfer - Waiting For The Machine...";
+			return "Cancel SysEx Transfer - Waiting for the Machine...";
 		if(progress->state == md::MidiSysexTransferState::WaitingForDevice)
-			return "Cancel SysEx Transfer - Waiting For The Sample's Answer...";
+			return "Cancel SysEx Transfer - Waiting for the Sample's Answer...";
 		if(progress->state == md::MidiSysexTransferState::Retrying)
 			return "Cancel SysEx Transfer - Retrying Sample Packet...";
 		if(progress->state == md::MidiSysexTransferState::Sending)
@@ -2761,10 +2761,10 @@ namespace mdJucePlugin
 				+ std::to_string(exportProgress->total) + ")";
 		const auto status = getSysexRecordingStatus();
 		if(!status || !status->recording)
-			return "Record SysEx To File...";
+			return "Record SysEx to File...";
 		if(status->interrupted)
 			return "Stop SysEx Recording (Interrupted)...";
-		return "Stop SysEx Recording And Save... (" + std::to_string(status->messages)
+		return "Stop SysEx Recording and Save... (" + std::to_string(status->messages)
 			+ (status->messages == 1 ? " Message)" : " Messages)");
 	}
 

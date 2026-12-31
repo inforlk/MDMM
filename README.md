@@ -124,7 +124,7 @@ The other options are in the menu: right-click an empty part of the panel to ope
 
 **Dark or light panel.** Choose it in **Panel**.
 
-**Track outputs.** In **Track Outputs**, choose **One Stereo Output Per Track** and load the plug-in again. Each
+**Track outputs.** In **Track Outputs**, choose **One Stereo Output per Track** and load the plug-in again. Each
 track comes out after its effects, level and pan, as well as in the original outputs. Leave the setting on
 to open projects that use these outputs. With all of them on, the plug-in uses more CPU.
 
