@@ -14,12 +14,15 @@ other machine, MIDI control/request commands, malformed/corrupt streams, and OS
 updates are rejected.
 
 Monomachine firmware accepts data dumps only while the matching receive screen
-says **WAITING**. Before its file picker opens, the plug-in confirms that this is
-already true. Use **GLOBAL > FILE > SYSEX RECV** for kits, patterns, songs,
-globals, and backups. DigiPRO waveform files instead use **GLOBAL > FILE >
-DIGIPRO MGR > RECEIVE**. After a DigiPRO transfer reaches its last waveform,
-press **EXIT/NO** and wait for **WRITING WAVEFORMS** to finish. The Machinedrum
-does not require this preflight step.
+says **WAITING**, and drops them silently otherwise. The plug-in therefore opens
+that screen itself (`mdreceivescreen.h`): it leaves whatever is shown, goes to
+**GLOBAL > FILE > SYSEX RECV** in mode ORIG, or to **DIGIPRO MGR > RECEIVE** for
+waveforms, checks in the machine's memory that it really waits, sends, waits for
+**WRITING WAVEFORMS** to end and returns to the main screen. A file with both
+kinds of data goes through both screens. Panel keys do nothing meanwhile. The
+final message gives the machine's own count of the messages it took. With
+firmware other than OS 1.32B the user opens the screen and confirms WAITING, as
+before. The Machinedrum needs none of this.
 
 Imported Monomachine DigiPRO data is included in newly saved plug-in/project
 state. This adds a fixed 2 MiB user-flash image, with an independent CRC, to the
@@ -30,7 +33,8 @@ only and retain the user flash initialized by the loaded ROM.
 The sender negotiates TurboMIDI with the emulated firmware and falls back to
 standard MIDI speed when negotiation is unavailable. Transfer completion means
 the bytes have drained through the emulated MIDI UART; the machine's display is
-authoritative for whether its firmware accepted and imported the data.
+authoritative for whether its firmware accepted and imported the data. For the
+Monomachine the plug-in reads the count that this display shows.
 While it owns that serial wire, a MIDI event already in flight is allowed to
 finish; subsequent host notes/controllers and automation-generated MIDI wait
 behind the file. MIDI clock already queued at the ownership boundary crosses

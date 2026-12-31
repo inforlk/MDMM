@@ -8,6 +8,7 @@
 #include "mdhardware.h"
 #include "mdpadrepair.h"
 #include "mdrambridge.h"
+#include "mdreceivescreen.h"
 #include "mdsyseximport.h"
 #include "mdsysexdumpexport.h"
 #include "mdsysexrecorder.h"
@@ -178,6 +179,9 @@ namespace md
 		std::optional<SysexImportTicket> beginUserSysexImport();
 		SysexImportStartResult startUserSysexImport(const SysexImportTicket& ticket,
 			PreparedMidiSysexTransfer& transfer, bool receiveModeConfirmed);
+		// The Monomachine only takes dumps in a window of its own. When this is true an import that starts without
+		// receiveModeConfirmed opens it, and goes back to the main screen at the end. The panel's keys rest meanwhile.
+		bool opensReceiveScreen() const { return m_receiveScreen.supports(m_hardware->firmwareFingerprint()); }
 		bool cancelUserSysexImport(const SysexImportTicket& ticket, std::vector<uint8_t>& retired);
 		bool resumeUserSysexImport(const SysexImportTicket& ticket, uint32_t transferId,
 			size_t receiveStep, bool receiveModeConfirmed);
@@ -206,6 +210,8 @@ namespace md
 		// replacement is prepared. It is intentionally ephemeral across the reboot.
 		bool sendPanelEvent(uint8_t _command, uint8_t _argument)
 		{
+			if(isAutoImportRunning())
+				return true;
 			return m_hardware->trySendPanelEvent(_command, m_bootPlay.filter(_command, _argument));
 		}
 		// The machine's boot screens are over, so it takes keys and samples.
@@ -310,6 +316,21 @@ namespace md
 		SysexDumpExport m_sysexDumpExport;
 		bool m_sysexStarted = false;
 		bool m_sysexPendingCancelled = false;
+		enum class AutoImport : uint8_t { Off, Opening, Sending, Closing, Done, Failed, Cancelled };
+		bool isAutoImportRunning() const
+		{
+			return m_autoImport == AutoImport::Opening || m_autoImport == AutoImport::Sending
+				|| m_autoImport == AutoImport::Closing;
+		}
+		void serviceAutoImport(RamBridgeMemory& _memory, uint32_t _frames);
+		void resetAutoImport();
+		AutoImport m_autoImport = AutoImport::Off;
+		AutoImport m_autoImportEnd = AutoImport::Done;	// what it becomes once the main screen is back
+		bool m_autoImportSent = false;	// the hardware has the file
+		uint32_t m_autoImportMessages = 0;
+		std::optional<PreparedMidiSysexTransfer> m_autoImportFile;
+		std::vector<uint8_t> m_autoImportRetired;
+		ReceiveScreen m_receiveScreen{m_model};
 		uint64_t m_deferredStateGeneration = 0;
 		std::shared_ptr<RamBridge> m_ramBridge = std::make_shared<RamBridge>(m_model);
 		BootPlay m_bootPlay{m_model};

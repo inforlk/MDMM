@@ -484,6 +484,12 @@ if(BUILD_TESTING)
 	set_tests_properties(mdPanelResetFirmwareTest PROPERTIES
 		LABELS "Integration;FirmwareTest;LcdInteraction" SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+	add_md_automation_firmware_test(mmSysexImportFirmwareTest
+		mmSysexImportFirmwareTest.cpp)
+	add_test(NAME mmSysexImportFirmwareTest COMMAND mmSysexImportFirmwareTest)
+	set_tests_properties(mmSysexImportFirmwareTest PROPERTIES
+		LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 	add_md_automation_firmware_test(mdProgramChangeFirmwareTest
 		mdProgramChangeFirmwareTest.cpp)
 	add_test(NAME mdProgramChangeFirmwareTest COMMAND mdProgramChangeFirmwareTest)

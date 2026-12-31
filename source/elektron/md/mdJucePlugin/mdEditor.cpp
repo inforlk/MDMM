@@ -2537,21 +2537,30 @@ namespace mdJucePlugin
 		{
 			const bool digiPro = transfer->firstKind() == md::MidiSysexMessageKind::DigiPro;
 			const bool samples = m_model == md::MachineModel::Machinedrum;
+			const bool automatic = !samples && getProcessor().getPlugin().withDeviceLocked([](synthLib::Device* base)
+			{
+				const auto* const device = dynamic_cast<md::Device*>(base);
+				return device && device->opensReceiveScreen();
+			});
 			const std::weak_ptr<void> lifetime = m_lifetimeToken;
 			m_sysexChooserOpen = true;
 			genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Info,
-				samples ? "Is Machinedrum ready to receive samples?" : "Is Monomachine ready to receive?",
+				samples ? "Is Machinedrum ready to receive samples?"
+				: automatic ? "Import into the Monomachine?" : "Is Monomachine ready to receive?",
 				samples
 					? "Sample transfers can overwrite existing ROM sample slots and stop the sequencer. Wait until booting and any CLEANING/LOADING display have finished.\n\nIs the machine ready now?"
+					: automatic
+					? "The file's kits, patterns, songs, globals or waveforms replace those in the same positions.\n\n"
+						"Import it now?"
 					: digiPro
 					? "This file contains DigiPRO waveforms. Open GLOBAL > FILE > DIGIPRO MGR > RECEIVE.\n\nDoes the display say WAITING?"
 					: "This file contains kits, patterns, songs, or globals. Open GLOBAL > FILE > SYSEX RECV.\n\nDoes the display say WAITING?",
-				[lifetime, this, transfer, ticket, file = _file](const genericUI::MessageBox::Result answer)
+				[lifetime, this, transfer, ticket, automatic, file = _file](const genericUI::MessageBox::Result answer)
 				{
 					if(lifetime.expired()) return;
 					m_sysexChooserOpen = false;
 					if(answer == genericUI::MessageBox::Result::Yes)
-						startUserSysexTransfer(transfer, file, ticket, true);
+						startUserSysexTransfer(transfer, file, ticket, !automatic);
 					else
 					{
 						std::vector<uint8_t> retired;
@@ -2999,7 +3008,22 @@ namespace mdJucePlugin
 					? "The machine refused the sample. Its memory may be full." : "The machine did not answer. Try again.";
 			return;
 		}
-		if(progress && progress->state == md::MidiSysexTransferState::Complete)
+		if(progress && progress->automatic && progress->state == md::MidiSysexTransferState::Complete)
+		{
+			// The machine keeps count itself.
+			const bool all = progress->accepted == progress->messages && !progress->refused;
+			using Icon = genericUI::MessageBox::Icon;
+			const auto message = "The Monomachine took " + std::to_string(progress->accepted) + " of the file's "
+				+ std::to_string(progress->messages) + " items (kits, patterns, songs, globals or waveforms).";
+			genericUI::MessageBox::showOk(all ? Icon::Info : Icon::Warning,
+				all ? "Import complete" : "Import incomplete", message, getRmlComponent());
+		}
+		else if(progress && progress->state == md::MidiSysexTransferState::Failed && progress->receiveScreenFailed)
+		{
+			genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning, "Import stopped",
+				"The Monomachine did not open its receive screen. Try again from its main screen.", getRmlComponent());
+		}
+		else if(progress && progress->state == md::MidiSysexTransferState::Complete)
 		{
 			juce::String message = "Every byte reached the emulated MIDI input. "
 				"Check the machine display for the firmware's import result.";

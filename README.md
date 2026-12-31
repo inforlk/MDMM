@@ -66,6 +66,7 @@ works on both machines, except where it says otherwise.
 | Kit library | Save kits under a name and load them in any project. |
 | Pattern & Kit | Save a single pattern with the kit it plays with, and load it into another project. |
 | Kits, Patterns & Songs | Save everything the machine holds under a name and bring it back in any project. |
+| `.syx` import | Choose a file and it goes in. The Monomachine opens and closes its receive screen by itself and says how much it took. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
 | Automatable knobs | Turn a knob on the panel and your DAW sees it move, under its real name, such as "BD Decay". |
 | More on the display | Move the level and the tempo with the mouse. Double-click a control for its default value. |

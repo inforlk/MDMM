@@ -33,5 +33,10 @@ namespace md
 		// No current protocol observation establishes durable firmware commitment.
 		// Transport Complete must never be presented as a verified import.
 		bool contentsVerified = false;
+		// The plug-in opened the machine's receive window itself: how many messages the file has, and how many of them
+		// the machine counted as taken and as faulty. Final once the state is.
+		bool automatic = false;
+		uint32_t messages = 0, accepted = 0, refused = 0;
+		bool receiveScreenFailed = false;	// the window did not open; nothing more was sent
 	};
 }

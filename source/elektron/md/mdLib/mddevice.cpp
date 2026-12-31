@@ -568,6 +568,7 @@ namespace md
 		++m_hardwareEpoch;
 		m_bootPlay.restart();
 		m_padRepair.restart();
+		resetAutoImport();
 		m_sysexRecorder.interrupt();
 		m_sysexDumpExport.cancel();
 		_prepared.m_committed = true;
@@ -679,8 +680,9 @@ namespace md
 
 	std::optional<SysexImportTicket> Device::beginUserSysexImport()
 	{
-		if(isProjectStateRestorePending() || m_hardware->isMidiSysexTransferActive()
+		if(isProjectStateRestorePending() || m_hardware->isMidiSysexTransferActive() || isAutoImportRunning()
 			|| m_sysexRecorder.status().recording) return {};
+		resetAutoImport();
 		m_sysexTicket = {m_sysexDeviceId, m_hardwareEpoch, m_deferredStateGeneration, m_sysexTicket.request + 1};
 		m_sysexStarted = m_sysexPendingCancelled = false;
 		return m_sysexTicket;
@@ -697,6 +699,18 @@ namespace md
 		if(m_hardware->isFactoryFlashInitializationExpected()) return Result::Initializing;
 		// The ticket may predate a recording or export that started while the file dialog was open.
 		if(m_sysexRecorder.status().recording) return Result::Busy;
+		if(!receiveModeConfirmed && opensReceiveScreen())
+		{
+			if(m_hardware->isMidiSysexTransferActive()) return Result::Busy;
+			if(!m_bootPlay.ready()) return Result::NotReady;
+			resetAutoImport();
+			m_autoImportMessages = static_cast<uint32_t>(transfer.messageCount());
+			m_autoImportFile.emplace(std::move(transfer));
+			m_receiveScreen.open(m_autoImportFile->firstKind());
+			m_autoImport = AutoImport::Opening;
+			m_sysexStarted = true;
+			return Result::Started;
+		}
 		if(!receiveModeConfirmed && (m_model == MachineModel::Monomachine
 			|| transfer.contains(MidiSysexMessageKind::SdsHeader))) return Result::ConfirmationRequired;
 		if(!m_hardware->startMidiSysexTransfer(transfer)) return Result::Busy;
@@ -708,6 +722,14 @@ namespace md
 	{
 		if(!matchesUserSysexImport(ticket) || m_sysexPendingCancelled) return false;
 		if(!m_sysexStarted) { m_sysexPendingCancelled = true; return true; }
+		if(isAutoImportRunning() && !m_autoImportSent)
+		{
+			if(m_autoImport == AutoImport::Closing) return false;
+			m_autoImport = AutoImport::Closing;
+			m_autoImportEnd = AutoImport::Cancelled;
+			m_receiveScreen.close();
+			return true;
+		}
 		return m_hardware->cancelMidiSysexTransfer(retired);
 	}
 
@@ -721,6 +743,13 @@ namespace md
 
 	bool Device::retireUserSysexImport(const SysexImportTicket& ticket, std::vector<uint8_t>& retired)
 	{
+		if(matchesUserSysexImport(ticket) && m_sysexStarted && m_autoImport != AutoImport::Off)
+		{
+			if(isAutoImportRunning()) return false;
+			m_autoImportFile.reset();
+			m_autoImportRetired.clear();
+			if(!m_autoImportSent) return true;
+		}
 		return matchesUserSysexImport(ticket) && m_sysexStarted
 			&& m_hardware->retireMidiSysexTransferPayload(retired);
 	}
@@ -740,7 +769,26 @@ namespace md
 			result.stage = m_sysexPendingCancelled ? SysexImportStage::Cancelled : SysexImportStage::Preparing;
 			return result;
 		}
-		static_cast<MidiSysexTransferProgress&>(result) = m_hardware->getMidiSysexTransferProgress();
+		if(m_autoImport == AutoImport::Off || m_autoImportSent)
+			static_cast<MidiSysexTransferProgress&>(result) = m_hardware->getMidiSysexTransferProgress();
+		if(m_autoImport != AutoImport::Off)
+		{
+			using State = MidiSysexTransferState;
+			result.automatic = true;
+			result.messages = m_autoImportMessages;
+			result.accepted = m_receiveScreen.accepted();
+			result.refused = m_receiveScreen.refused();
+			result.receiveScreenFailed = m_autoImport == AutoImport::Failed;
+			if(m_autoImport == AutoImport::Failed)
+				result.state = State::Failed;
+			else if(m_autoImport == AutoImport::Cancelled)
+				result.state = State::Cancelled;
+			else if(!m_autoImportSent)
+				result.state = State::Queued;
+			else if(isAutoImportRunning() && (result.state == State::WaitingForReceiveMode
+				|| result.state == State::Complete || result.state == State::Cancelled || result.state == State::Failed))
+				result.state = State::Sending;
+		}
 		switch(result.state)
 		{
 		case MidiSysexTransferState::Complete: result.stage = SysexImportStage::DeliveredUnverified; break;
@@ -750,6 +798,71 @@ namespace md
 		default: result.stage = SysexImportStage::Transferring; break;
 		}
 		return result;
+	}
+
+	void Device::resetAutoImport()
+	{
+		m_autoImport = AutoImport::Off;
+		m_autoImportEnd = AutoImport::Done;
+		m_autoImportSent = false;
+		m_autoImportFile.reset();
+		m_autoImportRetired.clear();
+		m_receiveScreen.restart();
+	}
+
+	void Device::serviceAutoImport(RamBridgeMemory& _memory, const uint32_t _frames)
+	{
+		if(!isAutoImportRunning())
+			return;
+		m_receiveScreen.advance(_memory, _frames, [this](const uint8_t _command, const uint8_t _argument)
+		{
+			(void)m_hardware->trySendPanelEvent(_command, _argument);
+		});
+		const auto screen = m_receiveScreen.state();
+		const auto end = [this](const AutoImport _end)
+		{
+			m_autoImportEnd = _end;
+			m_autoImport = AutoImport::Closing;
+			m_receiveScreen.close();
+		};
+		if(m_autoImport == AutoImport::Closing)
+		{
+			if(screen == ReceiveScreen::State::Idle || screen == ReceiveScreen::State::Failed)
+				m_autoImport = m_autoImportEnd;
+			return;
+		}
+		if(m_autoImport == AutoImport::Opening)
+		{
+			if(screen == ReceiveScreen::State::Failed)
+			{
+				if(m_autoImportSent)
+					(void)m_hardware->cancelMidiSysexTransfer(m_autoImportRetired);
+				end(AutoImport::Failed);
+			}
+			else if(screen == ReceiveScreen::State::Waiting)
+			{
+				if(m_autoImportSent)
+				{
+					const auto progress = m_hardware->getMidiSysexTransferProgress();
+					(void)m_hardware->resumeMidiSysexReceiveMode(progress.transferId, progress.receiveStep);
+				}
+				else if(!m_hardware->startMidiSysexTransfer(*m_autoImportFile))
+					return end(AutoImport::Failed);
+				m_autoImportSent = true;
+				m_autoImport = AutoImport::Sending;
+			}
+			return;
+		}
+		const auto progress = m_hardware->getMidiSysexTransferProgress();
+		if(progress.state == MidiSysexTransferState::WaitingForReceiveMode)
+		{
+			// The next message belongs to the other window.
+			m_receiveScreen.open(progress.receiveKind);
+			m_autoImport = AutoImport::Opening;
+		}
+		else if(progress.state == MidiSysexTransferState::Complete
+			|| progress.state == MidiSysexTransferState::Cancelled || progress.state == MidiSysexTransferState::Failed)
+			end(AutoImport::Done);
 	}
 
 	uint32_t Device::getChannelCountIn()
@@ -835,6 +948,8 @@ namespace md
 				{
 					(void)m_hardware->trySendPanelEvent(_command, _argument);
 				});
+			if(booted)
+				serviceAutoImport(memory, static_cast<uint32_t>(_samples));
 			m_padRepair.advance(memory, m_hardware->firmwareFingerprint(), booted, m_hardware->isMidiSysexTransferActive(),
 				static_cast<uint32_t>(_samples), [this]
 				{

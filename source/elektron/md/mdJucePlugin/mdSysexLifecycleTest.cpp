@@ -242,7 +242,7 @@ namespace
 		require(data.has_value(), "MM authorization fixture invalid");
 		require(a.start(old, *data) == Start::NotReady, "pre-boot MM import accepted");
 		a.settledBoot();
-		require(a.start(old, *data, false) == Start::ConfirmationRequired, "MM receive confirmation bypassed");
+		require(a.withDevice([](md::Device& d) { return d.opensReceiveScreen(); }), "the MM's receive screen is not known");
 		auto wrong = sample();
 		require(a.start(old, wrong) == Start::WrongModel, "wrong-model prepared data accepted");
 		ProcessorHarness b(md::MachineModel::Monomachine, home);
