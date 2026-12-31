@@ -2305,7 +2305,7 @@ namespace mdJucePlugin
 					{123, "Dynamix"}}, 6});
 				g.push_back({"MIDI", numbered(96, 16), 16});
 				auto rom = numbered(128, 32);
-				const auto more = numbered(168, 16, 33);
+				const auto more = numbered(176, 16, 33);
 				rom.insert(rom.end(), more.begin(), more.end());
 				g.push_back({"ROM", rom, 16});
 				g.push_back({"RAM", {{160, "Rec 1"}, {161, "Rec 2"}, {164, "Rec 3"}, {165, "Rec 4"}, {162, "Play 1"},
