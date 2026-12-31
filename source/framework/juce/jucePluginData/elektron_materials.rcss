@@ -55,6 +55,27 @@ button, .elektronBoardKey
 	image-color: #ffffff;
 }
 
+/* The boxes of the settings are no keys: empty when off, filled with a tick when on. */
+.elektronPanel .settings-checkbox, .elektronPanel .settings-checkbox:active
+{
+	background-color: #0f1113;
+	border-color: #9a9fa6;
+	decorator: none;
+}
+
+.elektronPanel .settings-checkbox:hover
+{
+	border-color: #ffffff;
+}
+
+.elektronPanel .settings-checkbox:checked, .elektronPanel .settings-checkbox:checked:active
+{
+	background-color: #2f9e5b;
+	border-color: #7fe0a4;
+	decorator: image(check.png fill);
+	image-color: #ffffff;
+}
+
 .elektronBoardButton
 {
 	decorator: image(elektronBoardKeyShadow.png fill);
