@@ -271,7 +271,7 @@ namespace
 		if(m.hasNotes())
 			add("notes", {SequencerModel::g_gutter, m.notesTop(), m.stepsWidth(), m.notesHeight()});
 		add("lane", {SequencerModel::g_gutter, m.laneTop(), m.stepsWidth(), m.laneHeight()});
-		require(m.laneHeight() > 80, "the lane is too low");
+		require(m.laneHeight() > 50, "the lane is too low");
 		addHit("machine title", m.machineTitle(), HitKind::Machine);
 		addHit("kit switch", m.kitSwitch(), HitKind::KitSwitch);
 		add("trigs switch", m.trigsSwitch());

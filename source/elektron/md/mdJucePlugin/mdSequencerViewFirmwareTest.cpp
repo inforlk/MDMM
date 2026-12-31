@@ -588,7 +588,7 @@ namespace
 			board.settle();
 			const auto drawn = lockedNow();
 			for(int k = 0; k < 4; ++k)
-				require(std::abs(drawn[static_cast<size_t>(k)] - (20 + 30 * k)) <= 17 && (k == 0
+				require(std::abs(drawn[static_cast<size_t>(k)] - (20 + 30 * k)) <= 15 + tolerance && (k == 0
 					|| drawn[static_cast<size_t>(k)] > drawn[static_cast<size_t>(k - 1)]),
 					"drawing locked step " + std::to_string(run + k + 1) + " to " + std::to_string(drawn[static_cast<size_t>(k)]));
 			snapshot("_drawn");

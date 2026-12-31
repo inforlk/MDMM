@@ -39,9 +39,9 @@ namespace mdJucePlugin
 		static constexpr float g_tools = 25.0f;	// the row of buttons under the tracks
 		static constexpr float g_markRow = 13.0f;	// one mark's row
 		static constexpr float g_areaGap = 3.0f;	// between the marks, the notes and the lane
-		static constexpr float g_notesHeight = 136.8f;
-		static constexpr int g_noteSpan = 18;	// the notes lane shows at least this many notes
-		static constexpr int g_noteSpanMax = 30;	// and at most this many: the wheel shows the rest
+		static constexpr float g_notesHeight = 190.0f;
+		static constexpr int g_noteSpan = 25;	// the notes lane shows at least this many notes
+		static constexpr int g_noteSpanMax = 40;	// and at most this many: the wheel shows the rest
 		static constexpr float g_laneHead = 11.0f;	// over a lane's highest bar, for its value
 		static constexpr float g_roomyStep = 15.0f;	// lanes print their locks' values from this step width on
 		static constexpr float g_sliderWidth = 135.0f;
