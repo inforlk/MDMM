@@ -764,6 +764,16 @@ namespace
 		});
 		require(cells.size() > 100 && own != cells.end() && own->family + '-' + own->name == m.trackName(2),
 			"every machine, the track's own by its name");
+		int roms = 0;
+		for(const auto& cell : cells)
+		{
+			if(cell.family != "ROM")
+				continue;
+			++roms;
+			require(std::stoi(cell.name) == roms && cell.label == std::to_string(roms), "ROM machine " + cell.name
+				+ " shows as " + cell.label);
+		}
+		require(roms == 48, "the ROM machines are " + std::to_string(roms));
 		require(m.machinesRect().right() <= g_width && m.machinesRect().bottom() <= g_height, "the machines fit");
 		const auto box = m.machinesRect();
 		for(size_t i = 0; i < cells.size(); ++i)
