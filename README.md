@@ -111,7 +111,7 @@ trigs. The letters and numbers at the top choose the pattern, **1-32** and **33-
 
 ![Value over a knob](doc/mdmm-metcha/knob-value.jpg)
 
-**Mixer.** The **MIXER** key is on the panel, between DC IN and POWER, and also in the menu. Drag the
+**Mixer.** The **MIXER** key is on the panel, beside POWER, and also in the menu. Drag the
 faders and the bars; Ctrl gives precise movement and a double click the default value. It changes the
 sounds of the current kit, so save the kit to keep them. The meters show each track after its level and
 volume; the tails of delay and reverb only show in **MAIN**. Mute and solo are the same ones as in the
