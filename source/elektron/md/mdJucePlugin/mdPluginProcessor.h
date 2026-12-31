@@ -152,6 +152,9 @@ namespace mdJucePlugin
 		// machine cannot tell.
 		bool isMidiChannelOff();
 		bool turnMidiChannelOn();
+		// The kit, the global settings in use and their channel, 0x7f for none, as the machine's own dump says it.
+		struct MidiSettings { uint8_t kit; uint8_t global; uint8_t channel; };
+		std::optional<MidiSettings> readMidiSettings();
 		bool serviceFactoryInitialization();
 		bool serviceFormattedPlusDriveReboot();
 		bool serviceProjectStateRestore();

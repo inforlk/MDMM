@@ -469,14 +469,29 @@ namespace mdJucePlugin
 			// A status response identifies the active Global slot, but does not expose
 			// edits to that Global's MIDI base channel. Refresh the selected Global too
 			// so queued writes survive MIDI NONE and resume when a channel is enabled.
-			if(m_globalSynchronization.canPollStatus())
+			// Where the memory is known it is read there: a machine that sends a dump writes TRANSMITTING on its display
+			// and then clears that line, also in the middle of what a window shows there. The MD's display blinks for a
+			// status request too.
+			const auto settings = dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).readMidiSettings();
+			if(settings && settings->global == m_currentGlobal.load(std::memory_order_acquire))
+			{
+				if(settings->channel != m_baseChannel.load(std::memory_order_acquire))
+				{
+					m_automationReady.store(false, std::memory_order_release);
+					m_synchronizationEpoch.fetch_add(1, std::memory_order_acq_rel);
+					m_baseChannel.store(settings->channel, std::memory_order_release);
+					completeSynchronizationIfReady();
+				}
+			}
+			else if(m_globalSynchronization.canPollStatus())
 			{
 				m_globalSynchronization.statusRequestSent(now);
 				sendSynchronizationRequest(toPluginSysex(
 					md::automation::sysex::statusRequest(m_model,
 						md::automation::sysex::StatusParameter::Global)));
 			}
-			if(m_kitSynchronization.canPollStatus())
+			if((!settings || settings->kit != m_currentKit.load(std::memory_order_acquire))
+				&& m_kitSynchronization.canPollStatus())
 			{
 				m_kitSynchronization.statusRequestSent(now);
 				sendSynchronizationRequest(toPluginSysex(

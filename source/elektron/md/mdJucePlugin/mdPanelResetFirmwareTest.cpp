@@ -9,9 +9,11 @@
 #include "mdLib/mdrambridge.h"
 #include "synthLib/romLoader.h"
 
+#include <chrono>
 #include <iostream>
 #include <optional>
 #include <string>
+#include <thread>
 
 // Every control on the LCD that the mouse turns goes back to the machine's own default, and the defaults table is
 // what the firmware gives a machine.
@@ -318,6 +320,59 @@ namespace
 		std::cout << "  defaults of " << machines << " machines\n";
 	}
 
+	// The controller looks at the machine every five seconds. That must not show: on a request for the global settings
+	// the machine writes on its display and clears a line of the window that is open.
+	void verifyQuietPolling(Machine& _machine)
+	{
+		using Clock = std::chrono::steady_clock;
+		const auto model = _machine.harness.model;
+		const auto run = [&](const int _seconds, const auto& _check)
+		{
+			for(const auto end = Clock::now() + std::chrono::seconds(_seconds); Clock::now() < end;)
+			{
+				_machine.seconds(0.05);
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+				if(!_check())
+					return false;
+			}
+			return true;
+		};
+		if(model == md::MachineModel::Monomachine)
+		{
+			// GLOBAL > FILE > SYSEX RECEIVE
+			_machine.press(PanelControl::Kit, true);
+			for(const auto control : {PanelControl::Enter, PanelControl::Down, PanelControl::Down, PanelControl::Right,
+				PanelControl::Down, PanelControl::Enter, PanelControl::Right})
+				_machine.press(control);
+		}
+		else
+			_machine.press(PanelControl::Exit);
+		_machine.seconds(3.0);
+		const auto before = _machine.panel();
+		const auto same = [&]
+		{
+			const auto now = _machine.panel();
+			for(uint32_t y = 0; y < md::FrontPanel::g_lcdHeight; ++y)
+				for(uint32_t x = 0; x < md::FrontPanel::g_lcdWidth; ++x)
+					if(now.getLcdPixel(x, y) != before.getLcdPixel(x, y))
+						return false;
+			return true;
+		};
+		require(run(11, same), "the display changed on its own");
+
+		// The channel set on the machine is still followed.
+		_machine.device([](md::Device& _device, auto& _memory)
+		{
+			_device.getRamBridge()->writeBaseChannel(_memory, 5);
+			return true;
+		});
+		auto& controller = _machine.harness.controller;
+		(void)run(6, [&] { return controller.getAutomationBaseChannel() != 5; });
+		require(controller.getAutomationBaseChannel() == 5 && controller.isAutomationSynchronized(),
+			"the machine's channel was not followed");
+		std::cout << "  looking at the machine does not show\n";
+	}
+
 	bool verifyModel(const md::MachineModel _model)
 	{
 		Machine machine(_model);
@@ -332,6 +387,7 @@ namespace
 		std::cout << "  " << machine.labels << " labels\n";
 		require(machine.labels >= (_model == md::MachineModel::Machinedrum ? 50 : 45), "labels missing");
 		verifyTable(machine);
+		verifyQuietPolling(machine);
 		std::cout << "mdPanelResetFirmwareTest: " << modelName(_model) << " PASS\n";
 		return true;
 	}

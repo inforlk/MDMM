@@ -2383,6 +2383,19 @@ namespace mdJucePlugin
 		});
 	}
 
+	std::optional<AudioPluginAudioProcessor::MidiSettings> AudioPluginAudioProcessor::readMidiSettings()
+	{
+		MidiSettings settings{};
+		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+			{
+				settings = {static_cast<uint8_t>(_bridge.currentKit(_memory)),
+					static_cast<uint8_t>(_bridge.currentGlobal(_memory)), _bridge.readBaseChannel(_memory).value_or(0x7f)};
+				return true;
+			}))
+			return {};
+		return settings;
+	}
+
 	bool AudioPluginAudioProcessor::turnMidiChannelOn()
 	{
 		int slot = 0;
