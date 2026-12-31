@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mdBoardButton.h"
 #include "mdSampleFile.h"
 #include "mdSequencerView.h"
 
@@ -52,12 +53,13 @@ namespace mdJucePlugin
 			std::function<void()> chooseFiles;	// hands them to addFiles()
 		};
 
-		SamplesView(const SequencerModel& _model, Rml::Element& _body, Host _host);
+		SamplesView(const SequencerModel& _model, Rml::Element& _body, Host _host, std::function<void()> _open);
 		~SamplesView();
 
 		bool isOpen() const { return m_open; }
 		void setOpen(bool _open);
 		void tick(double _nowMilliseconds);
+		void showButton(const bool _show) { m_button.show(_show); }
 		// The first goes to the slot, the others to empty ones after it.
 		void addFiles(const std::vector<std::string>& _paths, int _slot = -1);
 
@@ -136,6 +138,7 @@ namespace mdJucePlugin
 
 		const SequencerModel& m_model;
 		const Host m_host;
+		BoardButton m_button;	// on the panel
 		Rml::Element* m_view = nullptr;
 		juceRmlUi::ElemCanvas* m_canvas = nullptr;
 		Rml::ElementFormControlInput* m_name = nullptr;

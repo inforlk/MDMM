@@ -60,7 +60,7 @@ namespace mdJucePlugin
 		, m_sliders(isMonomachine(_board) ? std::vector<Slider>{{14, "PAN"}, {28, "DEL"}}
 			: std::vector<Slider>{{18, "PAN"}, {19, "DEL"}, {20, "REV"}})
 		, m_level(isMonomachine(_board) ? 56 : 24)
-		// Between DC IN and POWER.
+		// Before POWER.
 		, m_button(_body, "mixerButton", "MIXER", isMonomachine(_board) ? 990.5f : 1015.0f, std::move(_open))
 	{
 		auto* doc = _body.GetOwnerDocument();

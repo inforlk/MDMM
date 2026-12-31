@@ -35,7 +35,6 @@
 		<div class="elektronPixelRule jucePos mdPortGuide" style="left: 694dp; top: 20dp; width: 68dp; height: 1dp;"/>
 		<div class="jucePos juceLabel mdPortLabel" style="left: 764dp; top: 17dp; width: 24dp; height: 13dp; line-height: 13dp;">MIDI</div>
 		<div class="elektronPixelRule jucePos mdPortGuide" style="left: 790dp; top: 20dp; width: 68dp; height: 1dp;"/>
-		<div class="jucePos juceLabel mdPortLabel" style="left: 937dp; top: 3dp; width: 56dp; height: 13dp; line-height: 13dp;">DC IN</div>
 		<div class="jucePos juceLabel mdPortLabel" style="left: 1039dp; top: 3dp; width: 61dp; height: 13dp; line-height: 13dp;">POWER</div>
 
 		<!-- Chassis fasteners and the measured major hardware boundaries. -->

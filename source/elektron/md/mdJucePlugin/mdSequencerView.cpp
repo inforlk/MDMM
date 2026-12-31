@@ -237,7 +237,7 @@ namespace mdJucePlugin
 		// Undo and redo keys reach the document, as nothing on the board takes the focus.
 		juceRmlUi::EventListener::Add(doc, Rml::EventId::Keydown, [this](Rml::Event& _e) { onKeyDown(_e); });
 
-		// The way back from the panel, between MIDI THRU and DC IN.
+		// The way back from the panel, after MIDI THRU.
 		m_openButton = std::make_unique<BoardButton>(m_body, "sequencerBoardButton", "PATTERN",
 			_model == md::MachineModel::Machinedrum ? 901.0f : 873.0f, [this]
 		{

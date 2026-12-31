@@ -596,8 +596,8 @@ namespace mdJucePlugin
 		host.stopListening = [&processor] { processor.getSamplePreview().stop(); };
 		host.isListening = [&processor] { return processor.getSamplePreview().isPlaying(); };
 		host.chooseFiles = [this] { chooseSampleFiles(); };
-		m_samplesView = std::make_unique<SamplesView>(m_sequencerView->model(), *rml->getDocument(), std::move(host));
 		const auto open = [this] { setSamplesViewOpen(true); };
+		m_samplesView = std::make_unique<SamplesView>(m_sequencerView->model(), *rml->getDocument(), std::move(host), open);
 		m_sequencerView->setOpenSamples(open);
 		m_mixerView->setOpenSamples(open);
 	}
@@ -3527,9 +3527,14 @@ namespace mdJucePlugin
 			}
 			m_sequencerView->tick(bridge, nowMilliseconds);
 			m_mixerView->tick(bridge, nowMilliseconds);
+			const auto showButtons = !isMixerViewOpen() && !m_sequencerView->isOpen() && !isSamplesViewOpen() && bridge
+				&& bridge->isAvailable();
+			m_mixerView->showButton(showButtons);
 			if(m_samplesView)
+			{
 				m_samplesView->tick(nowMilliseconds);
-			m_mixerView->showButton(!isMixerViewOpen() && !m_sequencerView->isOpen() && bridge && bridge->isAvailable());
+				m_samplesView->showButton(showButtons);
+			}
 		}
 		if(m_lcdInteractionInputChanged)
 			updateLcdInteractionState();

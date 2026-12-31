@@ -57,9 +57,12 @@ namespace mdJucePlugin
 		}
 	}
 
-	SamplesView::SamplesView(const SequencerModel& _model, Rml::Element& _body, Host _host)
+	SamplesView::SamplesView(const SequencerModel& _model, Rml::Element& _body, Host _host,
+		std::function<void()> _open)
 		: m_model(_model)
 		, m_host(std::move(_host))
+		// Between PATTERN and MIXER.
+		, m_button(_body, "samplesButton", "SAMPLES", 958.0f, std::move(_open))
 	{
 		auto* doc = _body.GetOwnerDocument();
 		auto view = doc->CreateElement("div");

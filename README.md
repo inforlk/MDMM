@@ -162,7 +162,7 @@ solo again. It changes the base channel in the machine's current global settings
 **Tempo sync.** In **Tempo sync**, **External (DAW)** makes the machine follow your DAW's tempo
 while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 
-**Samples** (Machinedrum). Open the Samples tab, drop files on a slot or click the box to choose them, and press
+**Samples** (Machinedrum). Press SAMPLES on the panel, drop files on a slot or click the box to choose them, and press
 **Send to machine**. They become mono, 16 bit and at most 44.1 kHz. Then put that ROM machine on a track. The samples stay
 in the DAW's project.
 
