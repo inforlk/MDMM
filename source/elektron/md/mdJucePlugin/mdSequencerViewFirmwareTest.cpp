@@ -1139,7 +1139,7 @@ namespace
 		}
 
 		// The panel button goes back to the panel.
-		board.click(board.centre(SequencerModel::viewTab(SequencerModel::ViewTab::Panel)));
+		board.click(board.centre(model.viewTab(SequencerModel::ViewTab::Panel)));
 		context.Update();
 		require(!editor->isSequencerViewOpen(), "panel button did not close the board");
 		require(body->GetBox().GetSize(Rml::BoxArea::Content) == panelSize, "closing the board resized the body");
@@ -1150,13 +1150,13 @@ namespace
 		board.click(back.GetAbsoluteOffset(Rml::BoxArea::Border) + back.GetBox().GetSize(Rml::BoxArea::Border) / 2.0f);
 		context.Update();
 		require(editor->isSequencerViewOpen() && !back.IsVisible(), "the panel's button did not open the board");
-		board.click(board.centre(SequencerModel::viewTab(SequencerModel::ViewTab::Panel)));
+		board.click(board.centre(model.viewTab(SequencerModel::ViewTab::Panel)));
 		context.Update();
 		require(!editor->isSequencerViewOpen() && back.IsVisible(), "panel button did not close the board again");
 		// The mixer's tab goes on to the mixer.
 		editor->setSequencerViewOpen(true);
 		board.settle(2);
-		board.click(board.centre(SequencerModel::viewTab(SequencerModel::ViewTab::Mixer)));
+		board.click(board.centre(model.viewTab(SequencerModel::ViewTab::Mixer)));
 		context.Update();
 		require(!editor->isSequencerViewOpen() && editor->isMixerViewOpen(), "the mixer's tab did not open it");
 		std::cout << "  the tabs and the panel's button switch between the views\n";

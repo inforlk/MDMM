@@ -29,6 +29,7 @@
 #include "juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h"
 
 #include <memory>
+#include <sstream>
 #include <utility>
 
 namespace
@@ -219,6 +220,11 @@ namespace mdJucePlugin
 			baseLib::ChunkWriter chunk(_stream, "SEQV", 1);
 			_stream.write(std::vector<uint8_t>(board.begin(), board.end()));
 		}
+		if(const auto names = getSampleNames(); !names.empty())
+		{
+			baseLib::ChunkWriter chunk(_stream, "SMPL", 1);
+			_stream.write(std::vector<uint8_t>(names.begin(), names.end()));
+		}
 		const auto& controller = dynamic_cast<const Controller&>(getController());
 		const auto snapshot = controller.createAutomationSnapshot();
 		if(!snapshot.empty())
@@ -238,6 +244,13 @@ namespace mdJucePlugin
 			std::vector<uint8_t> text;
 			_stream.read(text);
 			restoreBoardTracks(std::string(text.begin(), text.end()));
+		});
+		setSampleNames({});
+		_reader.add("SMPL", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
+		{
+			std::vector<uint8_t> text;
+			_stream.read(text);
+			setSampleNames(std::string(text.begin(), text.end()));
 		});
 		// Projects of older versions always started with the host.
 		setStartsWithHost(true);
@@ -288,6 +301,70 @@ namespace mdJucePlugin
 	{
 		setBoardTracks(std::move(_text));
 		m_boardTracksLoads.fetch_add(1, std::memory_order_acq_rel);
+	}
+
+	std::string AudioPluginAudioProcessor::getSampleNames() const
+	{
+		const std::lock_guard lock(m_sampleNamesMutex);
+		std::string text;
+		for(const auto& [slot, label] : m_sampleNames)
+			text += std::to_string(slot) + ' ' + std::to_string(label.words) + ' ' + label.name + '\n';
+		return text;
+	}
+
+	void AudioPluginAudioProcessor::setSampleNames(const std::string& _text)
+	{
+		std::map<int, SampleLabel> names;
+		std::istringstream lines(_text);
+		int slot;
+		SampleLabel label;
+		while(lines >> slot >> label.words >> label.name)
+			if(slot >= 0 && slot < md::SampleBank::Slots)
+				names[slot] = {label.words, md::sampleName(label.name)};
+		const std::lock_guard lock(m_sampleNamesMutex);
+		m_sampleNames = std::move(names);
+	}
+
+	void AudioPluginAudioProcessor::setSampleName(const int _slot, const uint32_t _words, const std::string& _name)
+	{
+		const auto name = md::sampleName(_name);
+		const std::lock_guard lock(m_sampleNamesMutex);
+		if(name.empty())
+			m_sampleNames.erase(_slot);
+		else
+			m_sampleNames[_slot] = {_words, name};
+	}
+
+	bool AudioPluginAudioProcessor::readSampleBank(md::SampleBank& _bank)
+	{
+		if(m_model != md::MachineModel::Machinedrum)
+			return false;
+		bool drive = false;
+		if(!getPlugin().withDeviceLocked([&](synthLib::Device* const _device)
+			{
+				const auto* const device = dynamic_cast<const md::Device*>(_device);
+				drive = device && device->getHardware().isPlusDriveConnected();
+				return device && device->isBootFinished();
+			}))
+			return false;
+		if(!withPatchMemory([&](const md::RamBridge&, md::RamBridgeMemory& _memory)
+			{
+				return md::readSampleBank(_memory, drive, _bank);
+			}))
+			return false;
+		const std::lock_guard lock(m_sampleNamesMutex);
+		for(const auto& [slot, label] : m_sampleNames)
+		{
+			auto& s = _bank.slots[static_cast<size_t>(slot)];
+			if(s.name.empty() && s.words && s.words == label.words)
+				s.name = label.name;
+		}
+		return true;
+	}
+
+	void AudioPluginAudioProcessor::addToOutput(juce::AudioBuffer<float>& _buffer)
+	{
+		m_samplePreview.process(_buffer, getHostSamplerate(), getOutputGain());
 	}
 
 	bool AudioPluginAudioProcessor::loadCustomData(const std::vector<uint8_t>& _sourceBuffer)

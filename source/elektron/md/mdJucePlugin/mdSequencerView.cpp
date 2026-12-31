@@ -540,15 +540,19 @@ namespace mdJucePlugin
 		paintScales(_g);
 	}
 
-	void SequencerView::paintViewTabs(juce::Graphics& _g, const Model::ViewTab _shown, const Model::ViewTab _hot)
+	void SequencerView::paintViewTabs(juce::Graphics& _g, const Model& _model, const Model::ViewTab _shown,
+		const Model::ViewTab _hot)
 	{
 		_g.setColour(rgb(g_well));
-		_g.fillRoundedRectangle(rect(Model::viewTabs()), 4.0f);
+		_g.fillRoundedRectangle(rect(_model.viewTabs()), 4.0f);
 		static constexpr std::pair<Model::ViewTab, const char*> tabs[] = {{Model::ViewTab::Panel, "Panel"},
-			{Model::ViewTab::Pattern, "Pattern"}, {Model::ViewTab::Mixer, "Mixer"}};
+			{Model::ViewTab::Pattern, "Pattern"}, {Model::ViewTab::Mixer, "Mixer"},
+			{Model::ViewTab::Samples, "Samples"}};
 		for(const auto& [tab, name] : tabs)
 		{
-			const auto r = rect(Model::viewTab(tab));
+			if(static_cast<int>(tab) >= _model.viewTabCount())
+				break;
+			const auto r = rect(_model.viewTab(tab));
 			const auto shown = tab == _shown;
 			if(shown || tab == _hot)
 			{
@@ -591,8 +595,9 @@ namespace mdJucePlugin
 
 		paintValueBoxes(_g);
 		const auto& hover = m.hover();
-		paintViewTabs(_g, Model::ViewTab::Pattern, hover.kind == HitKind::PanelButton ? Model::ViewTab::Panel
-			: hover.kind == HitKind::MixerButton ? Model::ViewTab::Mixer : Model::ViewTab::Pattern);
+		paintViewTabs(_g, m, Model::ViewTab::Pattern, hover.kind == HitKind::PanelButton ? Model::ViewTab::Panel
+			: hover.kind == HitKind::MixerButton ? Model::ViewTab::Mixer
+			: hover.kind == HitKind::SamplesButton ? Model::ViewTab::Samples : Model::ViewTab::Pattern);
 
 		// Undo and redo, dimmed with nothing to take back or do again.
 		const auto historyButton = [&](const Model::Rect& _r, const bool _enabled, const bool _hot, const bool _redo)
@@ -1565,6 +1570,10 @@ namespace mdJucePlugin
 		case HitKind::MixerButton:
 			if(m_openMixer)
 				m_openMixer();
+			return;
+		case HitKind::SamplesButton:
+			if(m_openSamples)
+				m_openSamples();
 			return;
 		case HitKind::UndoButton:
 			applyRestore(m_model.undo());

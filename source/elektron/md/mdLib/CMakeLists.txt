@@ -12,6 +12,7 @@ set(SOURCES
 	mdautomationsync.cpp mdautomationsync.h
 	mdblocklink.cpp mdblocklink.h
 	mdbootplay.h
+	mdpadrepair.h
 	mmblocklink.cpp mmblocklink.h
 	mdcpujit.cpp mdcpujit.h
 	mdcpurun.c mdcpurun.h
@@ -37,6 +38,7 @@ set(SOURCES
 	mdrom.cpp mdrom.h
 	mdromdata.cpp mdromdata.h
 	mdromloader.cpp mdromloader.h
+	mdsamplebank.cpp mdsamplebank.h
 	mdscheduledmidi.h
 	mdstate.cpp mdstate.h
 	mdsysextransfer.h

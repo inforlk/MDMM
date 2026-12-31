@@ -20,6 +20,7 @@
 #include "mdPanelAffordances.h"
 #include "mdPluginProcessor.h"
 #include "mdMixerView.h"
+#include "mdSamplesView.h"
 #include "mdSequencerView.h"
 #include "mdValueTip.h"
 #include "mdLib/mdfrontpanel.h"
@@ -120,6 +121,9 @@ namespace mdJucePlugin
 		void setSequencerViewOpen(bool _open);
 		bool isMixerViewOpen() const;
 		void setMixerViewOpen(bool _open);
+		// The Machinedrum's samples. Not on the Monomachine.
+		bool isSamplesViewOpen() const;
+		void setSamplesViewOpen(bool _open);
 
 		bool isUserSysexTransferActive() const;
 		bool canCancelUserSysexTransfer() const;
@@ -137,6 +141,7 @@ namespace mdJucePlugin
 		friend struct EditorIdentityTestAccess;
 		friend struct SequencerViewTestAccess;
 		friend struct MixerViewTestAccess;
+		friend struct SamplesViewTestAccess;
 
 		void timerCallback(int _timerId) override;
 
@@ -241,7 +246,7 @@ namespace mdJucePlugin
 		void showPlusDriveOperationResult(bool _success, const juce::String& _message);
 		std::optional<md::SysexImportProgress> getUserSysexProgress() const;
 		void sendUserSysexFile(const juce::File& _file, const md::SysexImportTicket& _ticket);
-		void startUserSysexTransfer(const std::shared_ptr<md::PreparedMidiSysexTransfer>& _prepared,
+		bool startUserSysexTransfer(const std::shared_ptr<md::PreparedMidiSysexTransfer>& _prepared,
 			const juce::File& _file, const md::SysexImportTicket& _ticket, bool _receiveModeConfirmed);
 		void launchUserSysexFileChooser(const md::SysexImportTicket& _ticket);
 		void showUserSysexError(const juce::String& _message);
@@ -271,6 +276,13 @@ namespace mdJucePlugin
 		std::unique_ptr<PixelPerfectPanel> m_pixelPerfectPanel;
 		std::unique_ptr<SequencerView> m_sequencerView;
 		std::unique_ptr<MixerView> m_mixerView;	// after the board, which it reads the machine through
+		std::unique_ptr<SamplesView> m_samplesView;
+		void createSamplesView();
+		void showView(SequencerModel::ViewTab _view);
+		void chooseSampleFiles();
+		bool sendSamples(std::vector<uint8_t>&& _bytes, std::string& _error);
+		SamplesView::Transfer m_sampleTransfer;	// the last one of the samples view
+		bool m_sampleTransferRunning = false;	// the SysEx transfer that runs is the samples view's
 		bool m_midiChannelOffered = false;
 		double m_midiChannelAnswered = -1e9;
 		uint32_t m_boardTracksLoads = 0;

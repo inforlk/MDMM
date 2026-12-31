@@ -67,7 +67,7 @@ namespace mdJucePlugin
 		static constexpr float g_lengthDrag = 4.0f;	// a step of length, dragging up or down
 
 		// The three views, one at a time: their tabs, in the same place on each.
-		enum class ViewTab { Panel, Pattern, Mixer };
+		enum class ViewTab { Panel, Pattern, Mixer, Samples };	// Samples: MD only
 
 		struct Rect
 		{
@@ -84,6 +84,7 @@ namespace mdJucePlugin
 			PlayButton,
 			PanelButton,	// the views' tabs
 			MixerButton,
+			SamplesButton,
 			UndoButton,
 			RedoButton,
 			Bank,		// a bank's letter (param): shows its patterns
@@ -567,8 +568,9 @@ namespace mdJucePlugin
 		Rect sliderRect(int _param) const;	// empty for one that does not show, or the machine does not have
 
 		Rect playButton() const { return {122.0f, 10.0f, 32.0f, 24.0f}; }
-		static Rect viewTabs() { return {570.0f, 10.0f, 204.0f, 24.0f}; }
-		static Rect viewTab(ViewTab _tab);
+		int viewTabCount() const { return hasNotes() ? 3 : 4; }
+		Rect viewTabs() const { return {hasNotes() ? 570.0f : 518.0f, 10.0f, 68.0f * static_cast<float>(viewTabCount()), 24.0f}; }
+		Rect viewTab(ViewTab _tab) const;
 		Rect undoButton() const { return {timelineWidth() + 10.0f, 10.0f, 30.0f, 24.0f}; }
 		Rect redoButton() const { return {timelineWidth() + 44.0f, 10.0f, 30.0f, 24.0f}; }
 		Rect midiButton() const { return {timelineWidth() + 84.0f, 10.0f, 50.0f, 24.0f}; }	// dragged out of the window

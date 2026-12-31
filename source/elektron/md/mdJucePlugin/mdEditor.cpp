@@ -466,6 +466,7 @@ namespace mdJucePlugin
 		{
 			setMixerViewOpen(true);
 		});
+		createSamplesView();
 		m_sequencerView->setDefault(standard);
 		m_sequencerView->setSelectPattern([this](const int _pattern)
 		{
@@ -515,7 +516,10 @@ namespace mdJucePlugin
 	void Editor::setSequencerViewOpen(const bool _open)
 	{
 		if(_open)
+		{
 			setMixerViewOpen(false);
+			setSamplesViewOpen(false);
+		}
 		getProcessor().getConfig().setValue("sequencerViewOpen", _open);
 		if(m_sequencerView && (!_open || isSequencerViewAvailable()))
 			m_sequencerView->setOpen(_open);
@@ -529,10 +533,131 @@ namespace mdJucePlugin
 	void Editor::setMixerViewOpen(const bool _open)
 	{
 		if(_open)
+		{
 			setSequencerViewOpen(false);
+			setSamplesViewOpen(false);
+		}
 		getProcessor().getConfig().setValue("mixerViewOpen", _open);
 		if(m_mixerView && (!_open || isSequencerViewAvailable()))
 			m_mixerView->setOpen(_open);
+	}
+
+	bool Editor::isSamplesViewOpen() const
+	{
+		return m_samplesView && m_samplesView->isOpen();
+	}
+
+	void Editor::setSamplesViewOpen(const bool _open)
+	{
+		if(!m_samplesView)
+			return;
+		if(_open)
+		{
+			setSequencerViewOpen(false);
+			setMixerViewOpen(false);
+		}
+		if(!_open || isSequencerViewAvailable())
+			m_samplesView->setOpen(_open);
+	}
+
+	void Editor::showView(const SequencerModel::ViewTab _view)
+	{
+		if(_view == SequencerModel::ViewTab::Pattern)
+			setSequencerViewOpen(true);
+		else if(_view == SequencerModel::ViewTab::Mixer)
+			setMixerViewOpen(true);
+		else
+			setSamplesViewOpen(_view == SequencerModel::ViewTab::Samples);
+	}
+
+	void Editor::createSamplesView()
+	{
+		auto* const rml = getRmlComponent();
+		if(getModel() != md::MachineModel::Machinedrum || !rml || !rml->getDocument())
+			return;
+		auto& processor = dynamic_cast<AudioPluginAudioProcessor&>(getProcessor());
+		SamplesView::Host host;
+		host.openView = [this](const SequencerModel::ViewTab _view) { showView(_view); };
+		host.readBank = [&processor](md::SampleBank& _bank) { return processor.readSampleBank(_bank); };
+		host.setName = [&processor](const int _slot, const uint32_t _words, const std::string& _name)
+		{
+			processor.setSampleName(_slot, _words, _name);
+		};
+		host.send = [this](std::vector<uint8_t>&& _bytes, std::string& _error)
+		{
+			return sendSamples(std::move(_bytes), _error);
+		};
+		host.transfer = [this] { return m_sampleTransfer; };
+		host.cancel = [this] { cancelUserSysexTransfer(); };
+		host.listen = [&processor](const SampleFile& _file)
+		{
+			processor.getSamplePreview().start(_file.samples, _file.rate);
+		};
+		host.stopListening = [&processor] { processor.getSamplePreview().stop(); };
+		host.isListening = [&processor] { return processor.getSamplePreview().isPlaying(); };
+		host.chooseFiles = [this] { chooseSampleFiles(); };
+		m_samplesView = std::make_unique<SamplesView>(m_sequencerView->model(), *rml->getDocument(), std::move(host));
+		const auto open = [this] { setSamplesViewOpen(true); };
+		m_sequencerView->setOpenSamples(open);
+		m_mixerView->setOpenSamples(open);
+	}
+
+	void Editor::chooseSampleFiles()
+	{
+		if(m_sysexChooserOpen)
+			return;
+		constexpr auto key = "sampleFolder";
+		juce::File initial(getProcessor().getConfig().getValue(key));
+		if(!initial.isDirectory())
+			initial = juce::File::getSpecialLocation(juce::File::userMusicDirectory);
+		m_sysexFileChooser = std::make_unique<juce::FileChooser>("Choose samples", initial, sampleFilePattern(), true);
+		m_sysexChooserOpen = true;
+		const std::weak_ptr<void> lifetime = m_lifetimeToken;
+		m_sysexFileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+			| juce::FileBrowserComponent::canSelectMultipleItems,
+			[lifetime, this, key](const juce::FileChooser& _chooser)
+			{
+				if(lifetime.expired())
+					return;
+				m_sysexChooserOpen = false;
+				std::vector<std::string> files;
+				for(const auto& file : _chooser.getResults())
+					files.push_back(file.getFullPathName().toStdString());
+				auto* const rml = getRmlComponent();
+				if(files.empty() || !m_samplesView || !rml)
+					return;
+				getProcessor().getConfig().setValue(key,
+					_chooser.getResults().getFirst().getParentDirectory().getFullPathName());
+				juceRmlUi::RmlInterfaces::ScopedAccess access(*rml);
+				m_samplesView->addFiles(files);
+			});
+	}
+
+	bool Editor::sendSamples(std::vector<uint8_t>&& _bytes, std::string& _error)
+	{
+		// The view knows by now that the machine has started and shows its samples, which is what the question before
+		// other sample files asks the user.
+		const auto ticket = getProcessor().getPlugin().withDeviceLocked(
+			[](synthLib::Device* const _device) -> std::optional<md::SysexImportTicket>
+			{
+				auto* const device = dynamic_cast<md::Device*>(_device);
+				return device ? device->beginUserSysexImport() : std::nullopt;
+			});
+		auto prepared = md::prepareMidiSysexTransfer(std::move(_bytes), m_model);
+		if(!ticket || !prepared || m_sysexChooserOpen || m_sysexTransferWasActive)
+		{
+			_error = "The machine is busy. Try again in a moment.";
+			return false;
+		}
+		if(!startUserSysexTransfer(std::make_shared<md::PreparedMidiSysexTransfer>(std::move(*prepared)), {}, *ticket, true))
+		{
+			_error = "The samples were not sent.";
+			return false;
+		}
+		m_sampleTransferRunning = true;
+		m_sampleTransfer = {};
+		m_sampleTransfer.state = SamplesView::Transfer::State::Running;
+		return true;
 	}
 
 	void Editor::createLcd()
@@ -1323,8 +1448,8 @@ namespace mdJucePlugin
 		juceRmlUi::RmlInterfaces::ScopedAccess access(*panel);
 		// Native dialogs and Rml popup menus retain their normal keyboard handling.
 		if(auto* const focused = panel->getContext()->GetFocusElement())
-			if(focused->GetOwnerDocument() != getDocument())
-				return false;
+			if(focused->GetOwnerDocument() != getDocument() || focused->GetTagName() == "input")
+				return false;	// or text is typed
 
 		return true;
 	}
@@ -2429,7 +2554,7 @@ namespace mdJucePlugin
 		startUserSysexTransfer(transfer, _file, ticket, false);
 	}
 
-	void Editor::startUserSysexTransfer(const std::shared_ptr<md::PreparedMidiSysexTransfer>& prepared,
+	bool Editor::startUserSysexTransfer(const std::shared_ptr<md::PreparedMidiSysexTransfer>& prepared,
 		const juce::File& _file, const md::SysexImportTicket& ticket, bool receiveModeConfirmed)
 	{
 
@@ -2461,7 +2586,7 @@ namespace mdJucePlugin
 				showUserSysexError("Another SysEx transfer, recording or export is in progress. Wait for it to finish, then try again.");
 			else
 				showUserSysexError("The local emulated machine is not available.");
-			return;
+			return false;
 		}
 
 		m_sysexTransferWasActive = true;
@@ -2471,10 +2596,13 @@ namespace mdJucePlugin
 		m_sysexLastServiceSerial = 0;
 		m_sysexLastAdvanceMilliseconds = juce::Time::getMillisecondCounterHiRes();
 		m_sysexStallWarningShown = false;
+		if(_file == juce::File())
+			return true;
 		auto& config = getProcessor().getConfig();
 		config.setValue("mdMmSysexLastDirectory",
 			_file.getParentDirectory().getFullPathName());
 		config.saveIfNeeded();
+		return true;
 	}
 
 	void Editor::showUserSysexError(const juce::String& _message)
@@ -2776,6 +2904,12 @@ namespace mdJucePlugin
 			|| progress->stage == md::SysexImportStage::Invalidated)
 		{
 			m_sysexTransferWasActive = false;
+			if(std::exchange(m_sampleTransferRunning, false))
+			{
+				m_sampleTransfer.state = SamplesView::Transfer::State::Failed;
+				m_sampleTransfer.error = "The machine changed before the samples were stored. Send them again.";
+				return;
+			}
 			showUserSysexError("The machine, project state, or import request changed before this transfer completed. Previously imported data is not rolled back. Choose the file again if needed.");
 			return;
 		}
@@ -2803,6 +2937,8 @@ namespace mdJucePlugin
 			|| progress->state == md::MidiSysexTransferState::Sending
 			|| progress->state == md::MidiSysexTransferState::Cancelling))
 		{
+			if(m_sampleTransferRunning && progress->total)
+				m_sampleTransfer.progress = static_cast<float>(progress->sent) / static_cast<float>(progress->total);
 			const auto now = juce::Time::getMillisecondCounterHiRes();
 			if(progress->serviceSerial != m_sysexLastServiceSerial
 				|| progress->state != m_sysexLastState || progress->sent != m_sysexLastSent)
@@ -2837,6 +2973,19 @@ namespace mdJucePlugin
 			});
 		// Destruction remains outside the device lock and therefore outside any
 		// interval in which it can block the real-time process callback.
+		if(std::exchange(m_sampleTransferRunning, false))
+		{
+			// The samples view tells how it went.
+			using State = SamplesView::Transfer::State;
+			m_sampleTransfer.state = progress->state == md::MidiSysexTransferState::Complete ? State::Done : State::Failed;
+			m_sampleTransfer.stored = static_cast<int>(progress->acknowledgedSamples);
+			if(progress->state == md::MidiSysexTransferState::Cancelled)
+				m_sampleTransfer.error = "Cancelled.";
+			else if(m_sampleTransfer.state == State::Failed)
+				m_sampleTransfer.error = progress->error == md::MidiSysexTransferError::DeviceCancelled
+					? "The machine refused the sample. Its memory may be full." : "The machine did not answer. Try again.";
+			return;
+		}
 		if(progress && progress->state == md::MidiSysexTransferState::Complete)
 		{
 			juce::String message = "Every byte reached the emulated MIDI input. "
@@ -3363,7 +3512,7 @@ namespace mdJucePlugin
 		// device lock, is looked at twice a second.
 		const auto boardWanted = getProcessor().getConfig().getBoolValue("sequencerViewOpen", false);
 		const auto mixerWanted = getProcessor().getConfig().getBoolValue("mixerViewOpen", false);
-		if(m_sequencerView && (m_sequencerView->isOpen() || isMixerViewOpen() || boardWanted || mixerWanted
+		if(m_sequencerView && (m_sequencerView->isOpen() || isMixerViewOpen() || isSamplesViewOpen() || boardWanted || mixerWanted
 			|| nowMilliseconds >= m_boardCheckAt))
 		{
 			m_boardCheckAt = nowMilliseconds + 500.0;
@@ -3378,6 +3527,8 @@ namespace mdJucePlugin
 			}
 			m_sequencerView->tick(bridge, nowMilliseconds);
 			m_mixerView->tick(bridge, nowMilliseconds);
+			if(m_samplesView)
+				m_samplesView->tick(nowMilliseconds);
 			m_mixerView->showButton(!isMixerViewOpen() && !m_sequencerView->isOpen() && bridge && bridge->isAvailable());
 		}
 		if(m_lcdInteractionInputChanged)

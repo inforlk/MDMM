@@ -4,11 +4,14 @@
 #include "mdComputerKeyboard.h"
 #include "mdLcdInteractionModel.h"
 #include "mdPanelMidiService.h"
+#include "mdSamplePreview.h"
+#include "mdLib/mdsamplebank.h"
 #include "mdLib/mdtypes.h"
 #include "synthLib/performanceReport.h"
 
 #include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -186,6 +189,15 @@ namespace mdJucePlugin
 		// fails to load is first written to a rescue file, named in the error message.
 		void getStateInformation(juce::MemoryBlock& _destData) override;
 		void setStateInformation(const void* _data, int _sizeInBytes) override;
+		// The Machinedrum's samples, with the names the machine keeps or, without a +Drive, the ones given here. False
+		// while the machine starts or is busy, or for an OS without known addresses.
+		bool readSampleBank(md::SampleBank& _bank);
+		// The name of a sample sent to the machine. It holds as long as the slot has that length, and is saved with the
+		// project.
+		void setSampleName(int _slot, uint32_t _words, const std::string& _name);
+		SamplePreview& getSamplePreview() { return m_samplePreview; }
+		void addToOutput(juce::AudioBuffer<float>& _buffer) override;
+
 		// The rescue file written for the last project that failed to load, or empty.
 		std::string getRescuedProjectPath() const;
 
@@ -260,6 +272,16 @@ namespace mdJucePlugin
 		mutable std::mutex m_boardTracksMutex;
 		std::string m_boardTracks;
 		std::atomic<uint32_t> m_boardTracksLoads{0};
+		struct SampleLabel
+		{
+			uint32_t words = 0;
+			std::string name;
+		};
+		std::string getSampleNames() const;	// a line for each: slot, words, name
+		void setSampleNames(const std::string& _text);
+		mutable std::mutex m_sampleNamesMutex;
+		std::map<int, SampleLabel> m_sampleNames;
+		SamplePreview m_samplePreview;
 		std::unique_ptr<panelMidi::Service> m_panelMidi;
 		std::unique_ptr<computerKeyboard::Map> m_computerKeyboard;
 		JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioPluginAudioProcessor)

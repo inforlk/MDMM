@@ -236,10 +236,13 @@ namespace mdJucePlugin
 	{
 		if(inside(playButton(), _x, _y))
 			return {Kind::Play};
-		if(inside(SequencerModel::viewTab(SequencerModel::ViewTab::Panel), _x, _y))
+		if(inside(model().viewTab(SequencerModel::ViewTab::Panel), _x, _y))
 			return {Kind::Panel};
-		if(inside(SequencerModel::viewTab(SequencerModel::ViewTab::Pattern), _x, _y))
+		if(inside(model().viewTab(SequencerModel::ViewTab::Pattern), _x, _y))
 			return {Kind::Pattern};
+		if(model().viewTabCount() > static_cast<int>(SequencerModel::ViewTab::Samples)
+			&& inside(model().viewTab(SequencerModel::ViewTab::Samples), _x, _y))
+			return {Kind::Samples};
 		if(!model().hasView())
 			return {};
 		if(inside(tempoBox(), _x, _y))
@@ -329,8 +332,9 @@ namespace mdJucePlugin
 			juce::Justification::centredRight);
 		for(int o = 0; o < static_cast<int>(m_mainMeters.size()); ++o)
 			paintMeter(_g, mainMeterRect(o), nullptr);
-		SequencerView::paintViewTabs(_g, SequencerModel::ViewTab::Mixer, m_hover.kind == Kind::Panel
+		SequencerView::paintViewTabs(_g, m, SequencerModel::ViewTab::Mixer, m_hover.kind == Kind::Panel
 			? SequencerModel::ViewTab::Panel : m_hover.kind == Kind::Pattern ? SequencerModel::ViewTab::Pattern
+			: m_hover.kind == Kind::Samples ? SequencerModel::ViewTab::Samples
 			: SequencerModel::ViewTab::Mixer);
 	}
 
@@ -525,6 +529,10 @@ namespace mdJucePlugin
 		case Kind::Pattern:
 			if(m_openBoard)
 				m_openBoard();
+			return;
+		case Kind::Samples:
+			if(m_openSamples)
+				m_openSamples();
 			return;
 		case Kind::Mute:
 			m_board.clickMute(hit.track);

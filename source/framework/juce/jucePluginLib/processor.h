@@ -158,6 +158,9 @@ namespace pluginLib
 			}
 		}
 		
+		// Audio thread, once per block with the finished output, for what a plugin plays itself besides the device.
+		virtual void addToOutput(juce::AudioBuffer<float>& _buffer) {}
+
 		float getOutputGain() const
 		{
 			return m_outputGain.load(std::memory_order_relaxed);

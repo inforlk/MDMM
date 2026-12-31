@@ -1348,10 +1348,11 @@ namespace mdJucePlugin
 			title.bottom() + static_cast<float>(i / g_slidersPerRow) * pitch, g_sliderWidth, std::min(22.0f, pitch - 3.0f)};
 	}
 
-	SequencerModel::Rect SequencerModel::viewTab(const ViewTab _tab)
+	SequencerModel::Rect SequencerModel::viewTab(const ViewTab _tab) const
 	{
 		const auto all = viewTabs();
-		return {all.x + static_cast<float>(_tab) * all.w / 3 + 1.0f, all.y + 1.0f, all.w / 3 - 2.0f, all.h - 2.0f};
+		const auto w = all.w / static_cast<float>(viewTabCount());
+		return {all.x + static_cast<float>(_tab) * w + 1.0f, all.y + 1.0f, w - 2.0f, all.h - 2.0f};
 	}
 
 	SequencerModel::Hit SequencerModel::hitTest(const float _x, const float _y) const
@@ -1420,6 +1421,8 @@ namespace mdJucePlugin
 			hit.kind = HitKind::PanelButton;
 		else if(on(viewTab(ViewTab::Mixer)))
 			hit.kind = HitKind::MixerButton;
+		else if(viewTabCount() > static_cast<int>(ViewTab::Samples) && on(viewTab(ViewTab::Samples)))
+			hit.kind = HitKind::SamplesButton;
 		else if(on(undoButton()))
 			hit.kind = HitKind::UndoButton;
 		else if(on(redoButton()))

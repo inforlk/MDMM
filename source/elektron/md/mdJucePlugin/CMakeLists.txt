@@ -44,6 +44,9 @@ set(SOURCES
 	mdBoardStyle.h
 	mdMeterLights.cpp mdMeterLights.h
 	mdMixerView.cpp mdMixerView.h
+	mdSampleFile.cpp mdSampleFile.h
+	mdSamplePreview.h
+	mdSamplesView.cpp mdSamplesView.h
 	mdSequencerView.cpp mdSequencerView.h
 	mdValueTip.cpp mdValueTip.h
 	mdPluginProcessor.cpp mdPluginProcessor.h
@@ -344,6 +347,17 @@ if(BUILD_TESTING)
 			LABELS "Integration;FirmwareTest;RAM;PointerInput" SKIP_RETURN_CODE 77 TIMEOUT 600)
 		set_property(TARGET ${product}MixerViewFirmwareTest PROPERTY FOLDER "Elektron/test")
 	endforeach()
+
+	# The samples view, which only the Machinedrum has.
+	add_executable(mdSamplesViewFirmwareTest mdSamplesViewFirmwareTest.cpp)
+	target_include_directories(mdSamplesViewFirmwareTest PRIVATE
+		"${CMAKE_SOURCE_DIR}/source" "${CMAKE_SOURCE_DIR}/source/elektron/md")
+	target_link_libraries(mdSamplesViewFirmwareTest PRIVATE mdJucePlugin
+		jucePluginEditorLib juceRmlUi juceUiLib juce_plugin_modules mdLib)
+	add_test(NAME mdSamplesViewFirmwareTest COMMAND mdSamplesViewFirmwareTest)
+	set_tests_properties(mdSamplesViewFirmwareTest PROPERTIES
+		LABELS "Integration;FirmwareTest;RAM;PointerInput" SKIP_RETURN_CODE 77 TIMEOUT 600)
+	set_property(TARGET mdSamplesViewFirmwareTest PROPERTY FOLDER "Elektron/test")
 
 	add_executable(mmLcdEditorPointerTest mdLcdEditorPointerTest.cpp)
 	target_compile_definitions(mmLcdEditorPointerTest PRIVATE MD_LCD_POINTER_TEST_MM=1)

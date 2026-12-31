@@ -247,13 +247,16 @@ namespace mdJucePlugin
 
 	void PluginEditorState::createMenu(juceRmlUi::Menu& _menu)
 	{
-		_menu.setItemsPerColumn(18);	// all of it in one column
+		_menu.setItemsPerColumn(20);	// all of it in one column
 		if(auto* const editor = dynamic_cast<Editor*>(getEditor()))
 		{
 			_menu.addEntry("Pattern", editor->isSequencerViewAvailable(), editor->isSequencerViewOpen(),
 				[editor] { editor->setSequencerViewOpen(!editor->isSequencerViewOpen()); });
 			_menu.addEntry("Mixer", editor->isSequencerViewAvailable(), editor->isMixerViewOpen(),
 				[editor] { editor->setMixerViewOpen(!editor->isMixerViewOpen()); });
+			if(static_cast<AudioPluginAudioProcessor&>(m_processor).getModel() == md::MachineModel::Machinedrum)
+				_menu.addEntry("Samples", editor->isSequencerViewAvailable(), editor->isSamplesViewOpen(),
+					[editor] { editor->setSamplesViewOpen(!editor->isSamplesViewOpen()); });
 		}
 		addKitMenu(_menu);
 		_menu.addSeparator();

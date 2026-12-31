@@ -38,6 +38,7 @@ namespace mdJucePlugin
 		bool isOpen() const { return m_open; }
 		void setOpen(bool _open);
 		void setOpenBoard(std::function<void()> _open) { m_openBoard = std::move(_open); }	// the Pattern tab
+		void setOpenSamples(std::function<void()> _open) { m_openSamples = std::move(_open); }
 		// After the pattern board's.
 		void tick(const std::shared_ptr<md::RamBridge>& _bridge, double _nowMilliseconds);
 		// The panel's button to the mixer: shown while no view covers the panel and the machine can be read.
@@ -46,7 +47,7 @@ namespace mdJucePlugin
 	private:
 		using Rect = SequencerModel::Rect;
 
-		enum class Kind { None, Play, Tempo, Panel, Pattern, Slider, Fader, Mute, Solo };
+		enum class Kind { None, Play, Tempo, Panel, Pattern, Samples, Slider, Fader, Mute, Solo };
 
 		struct Hit
 		{
@@ -100,6 +101,7 @@ namespace mdJucePlugin
 		Press m_press;
 		Close m_close;
 		std::function<void()> m_openBoard;
+		std::function<void()> m_openSamples;
 		SetKit m_setKit;
 		SetTempo m_setTempo;
 		Default m_default;

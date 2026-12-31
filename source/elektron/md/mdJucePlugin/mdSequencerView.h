@@ -73,6 +73,7 @@ namespace mdJucePlugin
 		void setAssignMachine(AssignMachine _assign) { m_assignMachine = std::move(_assign); }
 		void setDefault(Default _default) { m_default = std::move(_default); }
 		void setOpenMixer(Open _open) { m_openMixer = std::move(_open); }
+		void setOpenSamples(Open _open) { m_openSamples = std::move(_open); }
 
 		bool isOpen() const { return m_open; }
 		void setOpen(bool _open);
@@ -96,7 +97,7 @@ namespace mdJucePlugin
 
 		// The tabs of the panel, the board and the mixer, for whichever of the last two shows; _hot is _shown with the
 		// pointer on none.
-		static void paintViewTabs(juce::Graphics& _g, SequencerModel::ViewTab _shown, SequencerModel::ViewTab _hot);
+		static void paintViewTabs(juce::Graphics& _g, const SequencerModel& _model, SequencerModel::ViewTab _shown, SequencerModel::ViewTab _hot);
 
 	private:
 		void paint(const juce::Image& _image, juce::Graphics& _g);
@@ -184,6 +185,7 @@ namespace mdJucePlugin
 		AssignMachine m_assignMachine;
 		Default m_default;
 		Open m_openMixer;
+		Open m_openSamples;
 		SequencerModel::HitKind m_valueKind = SequencerModel::HitKind::None;	// Gesture::Value: swing, accent or tempo
 		int m_valueStart = 0;
 		int m_valueSent = 0;

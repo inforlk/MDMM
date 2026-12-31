@@ -567,6 +567,7 @@ namespace md
 			m_hardware->enableTrackOutputs();
 		++m_hardwareEpoch;
 		m_bootPlay.restart();
+		m_padRepair.restart();
 		m_sysexRecorder.interrupt();
 		m_sysexDumpExport.cancel();
 		_prepared.m_committed = true;
@@ -833,6 +834,12 @@ namespace md
 				[this](const uint8_t _command, const uint8_t _argument)
 				{
 					(void)m_hardware->trySendPanelEvent(_command, _argument);
+				});
+			m_padRepair.advance(memory, m_hardware->firmwareFingerprint(), booted, m_hardware->isMidiSysexTransferActive(),
+				static_cast<uint32_t>(_samples), [this]
+				{
+					const auto leds = m_hardware->getFrontPanelSnapshot().getLedBankRaw(FrontPanel::LedBank::Mode);
+					return !(leds & (1u << static_cast<uint32_t>(FrontPanel::ModeLed::Record)));
 				});
 		}
 		m_hardware->setMeters(&m_ramBridge->meters());

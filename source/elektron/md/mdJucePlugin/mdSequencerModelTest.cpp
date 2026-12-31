@@ -226,9 +226,11 @@ namespace
 		addHit("swing", m.swingBox(), HitKind::Swing);
 		if(!m.hasNotes())
 			addHit("accent", m.accentBox(), HitKind::Accent);
-		addHit("panel tab", SequencerModel::viewTab(SequencerModel::ViewTab::Panel), HitKind::PanelButton);
-		add("pattern tab", SequencerModel::viewTab(SequencerModel::ViewTab::Pattern));
-		addHit("mixer tab", SequencerModel::viewTab(SequencerModel::ViewTab::Mixer), HitKind::MixerButton);
+		addHit("panel tab", m.viewTab(SequencerModel::ViewTab::Panel), HitKind::PanelButton);
+		add("pattern tab", m.viewTab(SequencerModel::ViewTab::Pattern));
+		addHit("mixer tab", m.viewTab(SequencerModel::ViewTab::Mixer), HitKind::MixerButton);
+		if(!m.hasNotes())
+			addHit("samples tab", m.viewTab(SequencerModel::ViewTab::Samples), HitKind::SamplesButton);
 		addHit("undo", m.undoButton(), HitKind::UndoButton);
 		addHit("redo", m.redoButton(), HitKind::RedoButton);
 		add("midi", m.midiButton());

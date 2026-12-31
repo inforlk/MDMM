@@ -6,6 +6,7 @@
 
 #include "mdbootplay.h"
 #include "mdhardware.h"
+#include "mdpadrepair.h"
 #include "mdrambridge.h"
 #include "mdsyseximport.h"
 #include "mdsysexdumpexport.h"
@@ -207,6 +208,8 @@ namespace md
 		{
 			return m_hardware->trySendPanelEvent(_command, m_bootPlay.filter(_command, _argument));
 		}
+		// The machine's boot screens are over, so it takes keys and samples.
+		bool isBootFinished() const { return m_bootPlay.ready(); }
 		PanelInputQueueStatus getPanelInputStatus() const
 		{
 			return m_hardware->getPanelInputStatus();
@@ -310,5 +313,6 @@ namespace md
 		uint64_t m_deferredStateGeneration = 0;
 		std::shared_ptr<RamBridge> m_ramBridge = std::make_shared<RamBridge>(m_model);
 		BootPlay m_bootPlay{m_model};
+		PadRepair m_padRepair{m_model};
 	};
 }

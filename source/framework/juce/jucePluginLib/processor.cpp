@@ -1180,6 +1180,7 @@ namespace pluginLib
 			}
 		}
 
+		addToOutput(buffer);
 		captureAudioBlock(buffer, numSamples);
 		m_outputLevels.process(buffer, getTotalNumOutputChannels(), numSamples, getSampleRate());
 

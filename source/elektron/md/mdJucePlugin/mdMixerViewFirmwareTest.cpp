@@ -53,7 +53,7 @@ namespace mdJucePlugin
 		static int mainPeakLight(const MixerView& _view) { return _view.m_mainMeters[0].peakLight; }
 		static Rect play(const MixerView& _view) { return _view.playButton(); }
 		static Rect tempo(const MixerView& _view) { return _view.tempoBox(); }
-		static Rect tab(const SequencerModel::ViewTab _tab) { return SequencerModel::viewTab(_tab); }
+		static Rect tab(const MixerView& _view, const SequencerModel::ViewTab _tab) { return _view.model().viewTab(_tab); }
 		static Rect slider(const MixerView& _view, const int _t, const int _s) { return _view.sliderRect(_t, _s); }
 		static Rect fader(const MixerView& _view, const int _t) { return _view.faderRect(_t); }
 		static Rect mute(const MixerView& _view, const int _t) { return _view.muteRect(_t); }
@@ -306,12 +306,12 @@ namespace
 		require(!model.playing(), "stop");
 
 		using Tab = mdJucePlugin::SequencerModel::ViewTab;
-		click(centre(Access::tab(Tab::Pattern)));
+		click(centre(Access::tab(view, Tab::Pattern)));
 		settle();
 		require(!editor->isMixerViewOpen() && editor->isSequencerViewOpen(), "the Pattern tab did not open the board");
 		editor->setMixerViewOpen(true);
 		settle();
-		click(centre(Access::tab(Tab::Panel)));
+		click(centre(Access::tab(view, Tab::Panel)));
 		settle();
 		require(!editor->isMixerViewOpen() && button.IsVisible(), "the mixer's button did not show the panel again");
 		std::cout << "  tempo, play and the way back\n" << _name << ": PASS\n";
