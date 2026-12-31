@@ -2,13 +2,17 @@
 
 #include "mdLib/mddevice.h"
 #include "mdLib/mdhardware.h"
+#include "mdLib/mdmidiprotocol.h"
+#include "mdLib/mdpanel.h"
 #include "mdLib/mdrambridge.h"
 
 #include "juce_audio_utils/juce_audio_utils.h"
 #include "synthLib/romLoader.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -138,6 +142,94 @@ namespace
 			name + "load failed: " + error.toStdString());
 		machine.process(1.0);
 		require(machine.live() == edited, name + "the edited kit was not loaded");
+
+		// A pattern goes to another place with its kit. The machine finds the kit through the pattern.
+		{
+			const auto patternOf = [&](const int _pattern)
+				{ return machine.bridge([&](auto& _b, auto& _m) { return _b.readPatternBytes(_m, _pattern); }); };
+			const auto current = [&] { return machine.bridge([](auto& _b, auto& _m) { return _b.currentPattern(_m); }); };
+			const auto select = [&](const int _pattern)
+			{
+				const auto message = md::midiProtocol::selectPattern(_model, _pattern);
+				machine.midi.addEvent(juce::MidiMessage::createSysExMessage(message.data(), static_cast<int>(message.size())), 0);
+				machine.process(2.0);
+				require(current() == _pattern, name + "the pattern was not selected");
+			};
+			const auto kitByte = md::RamBridge::layoutFor(_model).patternKit;
+			const auto withoutKit = [&](Bytes _bytes) { _bytes[kitByte] = 0; return _bytes; };
+			const auto source = current();
+			machine.bridge([&](auto& _b, auto& _m)
+			{
+				for(const auto step : {0, 3, 7, 14})
+					(void)_b.setTrig(_m, source, 1, step, true);
+				(void)_b.setLock(_m, source, 1, 2, 3, 77);
+				return _b.setLength(_m, source, 15);
+			});
+			const auto sourceBytes = patternOf(source);
+			const auto sourceKit = machine.live();
+			require(!processor.canUndoPatternLoad() && processor.savePattern("Beat", error)
+				&& processor.getPatterns() == juce::StringArray("Beat"), name + "save failed: " + error.toStdString());
+
+			// Give patterns 20 and 21 kits of their own, and see that the machine follows that byte.
+			for(const auto pattern : {20, 21})
+			{
+				machine.bridge([&](auto& _b, auto& _m)
+					{ return _b.replacePattern(_m, pattern, _b.readPatternBytes(_m, pattern), pattern + 10); });
+				select(pattern);
+				require(machine.slot() == pattern + 10, name + "the pattern does not name its kit where expected");
+			}
+			const auto oldPattern = patternOf(21);
+			const auto oldKit = machine.live();
+			const auto neighbour = patternOf(20);
+			require(processor.loadPattern("Beat", error), name + "load failed: " + error.toStdString());
+			machine.process(1.0);
+			require(withoutKit(patternOf(21)) == withoutKit(sourceBytes) && machine.slot() == 31
+				&& machine.live() == sourceKit && machine.stored() == sourceKit, name + "the pattern was not loaded");
+			require(patternOf(20) == neighbour && patternOf(source) == sourceBytes, name + "another pattern changed");
+			select(20);
+			select(21);
+			require(machine.slot() == 31 && machine.live() == sourceKit, name + "the pattern lost its kit");
+			require(!processor.canUndoPatternLoad() || !processor.canUndoKitLoad(), name + "two loads to undo");
+			require(processor.canUndoPatternLoad() && processor.undoKitLoad(error) && !processor.canUndoPatternLoad(),
+				name + "undo failed: " + error.toStdString());
+			machine.process(1.0);
+			require(patternOf(21) == oldPattern && machine.live() == oldKit && machine.slot() == 31,
+				name + "undo did not bring the pattern and its kit back");
+
+			// While it plays: the step stays inside the new length.
+			const auto play = md::panelPacket(_model, md::PanelControl::Play);
+			const auto press = [&](const std::optional<md::PanelPacket>& _key)
+			{
+				require(_key && processor.sendPanelEvent(_key->row, _key->mask), name + "the key was refused");
+				machine.process(0.1);
+				require(processor.sendPanelEvent(_key->row, 0), name + "the key was refused");
+			};
+			press(play);
+			machine.process(1.0);
+			require(processor.loadPattern("Beat", error), name + "load failed: " + error.toStdString());
+			machine.process(8.0);
+			int highest = 0;
+			for(int i = 0; i < 400; ++i)
+			{
+				machine.process(0.01);
+				highest = std::max(highest, machine.bridge([](auto& _b, auto& _m)
+					{ return static_cast<int>(_m.read8(_b.layout().liveStep)); }));
+			}
+			require(highest == 14, name + "the playing machine did not take the new length: " + std::to_string(highest));
+			press(md::panelPacket(_model, md::PanelControl::Stop));
+			machine.process(1.0);
+
+			const auto beat = processor.getPatternFolder().getChildFile("Beat.pattern");
+			juce::MemoryBlock data;
+			require(beat.loadFileAsData(data), name + "no pattern file");
+			static_cast<char*>(data.getData())[data.getSize() / 2] ^= 1;
+			require(processor.getPatternFolder().getChildFile("Bad.pattern").replaceWithData(data.getData(), data.getSize())
+				&& !processor.loadPattern("Bad", error) && error.isNotEmpty(), name + "a damaged pattern was loaded");
+			require(processor.deletePattern("Beat", error) && !beat.exists(), name + "the pattern was not deleted");
+			select(source);
+			require(processor.loadKit("Edited", error), name + "load failed: " + error.toStdString());
+			machine.process(1.0);
+		}
 
 		// A file that is damaged or from the other machine changes nothing.
 		const auto file = processor.getKitFolder().getChildFile("Original.kit");

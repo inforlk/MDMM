@@ -33,6 +33,7 @@ namespace md
 			0x80, 0x40,
 			0x16bdc0, 0xcc, 0x84c,
 			0x8c, 0x90, 0x92, 0x93,
+			0x94,
 			0x100150e,
 			64, 0x1008ca, 0x460, 0x10000a, 0x100008,
 			0x1120ca, 0x112179, 0xb2,
@@ -63,6 +64,7 @@ namespace md
 			0, 0,
 			0, 0, 0,
 			0x270, 0, 0x425, 0,
+			0x426,
 			0x2bda84,
 			128, 0x10059c, 0x2ba, 0x100028, 0x100023,
 			0x11629f, 0x1162a5, 0x108,
@@ -768,7 +770,7 @@ namespace md
 		if(_pattern < 0 || _pattern >= m_layout.patterns)
 			return bytes;
 		const auto flagBytes = m_layout.trackFlags ? m_layout.trackFlagsStride : 0;
-		bytes.reserve(m_layout.patternBytes + m_layout.extBytes + flagBytes);
+		bytes.reserve(patternByteCount());
 		for(uint32_t i = 0; i < m_layout.patternBytes; ++i)
 			bytes.push_back(_mem.read8(record(_pattern) + i));
 		for(uint32_t i = 0; i < m_layout.extBytes; ++i)
@@ -789,6 +791,30 @@ namespace md
 		const auto flags = m_layout.patternBytes + m_layout.extBytes;
 		for(uint32_t i = 0; m_layout.trackFlags && i < m_layout.trackFlagsStride && flags + i < _bytes.size(); ++i)
 			_mem.write8(trackFlags(_pattern) + i, _bytes[flags + i]);
+	}
+
+	size_t RamBridge::patternByteCount() const
+	{
+		return m_layout.patternBytes + m_layout.extBytes + (m_layout.trackFlags ? m_layout.trackFlagsStride : 0);
+	}
+
+	int RamBridge::currentPattern(RamBridgeMemory& _mem) const
+	{
+		return _mem.read8(m_layout.livePattern);
+	}
+
+	bool RamBridge::replacePattern(RamBridgeMemory& _mem, const int _pattern, const std::vector<uint8_t>& _bytes,
+		const int _kit)
+	{
+		if(_pattern < 0 || _pattern >= m_layout.patterns || _bytes.size() != patternByteCount()
+			|| _kit >= static_cast<int>(m_layout.kits))
+			return false;
+		writePatternBytes(_mem, _pattern, _bytes);
+		if(_kit >= 0)
+			_mem.write8(record(_pattern) + m_layout.patternKit, static_cast<uint8_t>(_kit));
+		// The MM's own copies of the length.
+		(void)setLength(_mem, _pattern, _mem.read8(record(_pattern) + m_layout.length));
+		return true;
 	}
 
 	bool RamBridge::submit(const RamEdit& _edit)

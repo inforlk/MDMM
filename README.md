@@ -64,6 +64,7 @@ works on both machines, except where it says otherwise.
 | Start from the OS file | Works with the `.syx` of the OS where there is no 8 MB dump. |
 | Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. Also in the standalone app. |
 | Kit library | Save kits under a name and load them in any project. |
+| Pattern & Kit | Save a single pattern with the kit it plays with, and load it into another project. |
 | Kits, Patterns & Songs | Save everything the machine holds under a name and bring it back in any project. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
 | Automatable knobs | Turn a knob on the panel and your DAW sees it move, under its real name, such as "BD Decay". |
@@ -137,6 +138,10 @@ affected: they always load their own memory.
 Loading one replaces the current kit slot, and **Undo Last Kit Load** brings the old one back.
 Kits do not carry samples or DigiPRO user waves. This needs Machinedrum OS 1.63 or Monomachine
 OS 1.32b.
+
+**A pattern with its kit.** In **Pattern & Kit**, save the pattern the machine is on, with its kit, under a name.
+Loading one replaces the current pattern and the current kit slot, and leaves the other patterns as they are. A pattern
+that uses the same kit slot changes its sound too. **Undo Last Pattern Load** brings both back.
 
 **Kits, patterns and songs.** In **Kits, Patterns & Songs**, choose **Save All As...** to save everything the machine
 holds under a name: kits, patterns, songs, settings and samples. Click a name to bring it back, in any project. It

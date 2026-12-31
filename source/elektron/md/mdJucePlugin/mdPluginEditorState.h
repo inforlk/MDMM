@@ -26,6 +26,7 @@ namespace mdJucePlugin
 		void addStartupMemoryMenu(juceRmlUi::Menu& _menu);
 		void addPanelMenu(juceRmlUi::Menu& _menu);
 		void addKitMenu(juceRmlUi::Menu& _menu);
+		void addPatternMenu(juceRmlUi::Menu& _menu);
 		void addMemoryMenu(juceRmlUi::Menu& _menu);	// all the machine holds, saved under a name
 		// Saves or deletes a named file; false with a text to show if that failed.
 		using NamedAction = std::function<bool(const juce::String& _name, juce::String& _error)>;

@@ -125,6 +125,16 @@ namespace mdJucePlugin
 		bool canUndoKitLoad() const;
 		bool undoKitLoad(juce::String& _error);
 
+		// Patterns kept as files too, each with the kit it plays with. One loads into the machine's current pattern and
+		// current kit, and the undo brings both back.
+		juce::StringArray getPatterns() const;
+		const juce::File& getPatternFolder() const { return m_patternFolder; }
+		juce::String getCurrentPatternName();	// "A01"
+		bool savePattern(const juce::String& _name, juce::String& _error);
+		bool loadPattern(const juce::String& _name, juce::String& _error);
+		bool deletePattern(const juce::String& _name, juce::String& _error);
+		bool canUndoPatternLoad() const;
+
 		// The machine's own TEMPO IN setting, part of its global settings and so of the project. Not set while the
 		// machine is starting, busy or runs a firmware whose memory is not known.
 		std::optional<bool> isTempoExternal();
@@ -255,14 +265,22 @@ namespace mdJucePlugin
 		// Not set when this instance has no data folder to keep startup memories in.
 		const juce::File m_startupMemoryFolder;
 		const juce::File m_kitFolder;
+		const juce::File m_patternFolder;
 		struct ReplacedKit
 		{
 			int slot = 0;
 			std::vector<uint8_t> stored;
 			std::vector<uint8_t> live;	// with its unsaved edits
+			int pattern = -1;	// what a pattern load replaced
+			std::vector<uint8_t> patternBytes;
 		};
 		mutable std::mutex m_replacedKitMutex;
-		std::optional<ReplacedKit> m_replacedKit;	// what the last kit load replaced
+		std::optional<ReplacedKit> m_replacedKit;	// what the last kit or pattern load replaced
+		// Reads or writes a file of the kit and pattern libraries.
+		bool writeLibraryFile(const juce::File& _file, const char* _header, const std::vector<uint8_t>& _record,
+			juce::String& _error) const;
+		// _pattern: empty for a kit alone.
+		bool loadIntoMachine(const std::vector<uint8_t>& _pattern, const std::vector<uint8_t>& _kit, juce::String& _error);
 		mutable std::mutex m_incomingStateMutex;
 		std::vector<uint8_t> m_incomingState;			// the last project handed to setStateInformation
 		std::optional<uint64_t> m_rescuedGeneration;	// restore generation the rescue file belongs to

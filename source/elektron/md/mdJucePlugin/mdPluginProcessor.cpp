@@ -112,7 +112,8 @@ namespace
 			.getChildFile(_model == md::MachineModel::Monomachine ? "mm" : "md");
 	}
 
-	// A kit file: this header, the machine's kit record, then the record's checksum, big-endian.
+	// A kit file: this header, the machine's kit record, then the record's checksum, big-endian. A pattern file: the
+	// pattern's bytes and then its kit record in place of the kit record.
 	constexpr const char* g_kitExtension = ".kit";
 	constexpr size_t g_kitHeaderSize = 8;
 	constexpr size_t g_kitChecksumSize = 4;
@@ -122,12 +123,43 @@ namespace
 		return _model == md::MachineModel::Monomachine ? "MMKIT  1" : "MDKIT  1";
 	}
 
+	constexpr const char* g_patternExtension = ".pattern";
+
+	const char* patternHeader(const md::MachineModel _model)
+	{
+		return _model == md::MachineModel::Monomachine ? "MMPAT  1" : "MDPAT  1";
+	}
+
 	uint32_t kitChecksum(const std::vector<uint8_t>& _record)
 	{
 		uint32_t hash = 2166136261u;	// FNV-1a
 		for(const auto byte : _record)
 			hash = (hash ^ byte) * 16777619u;
 		return hash;
+	}
+
+	juce::StringArray filesIn(const juce::File& _folder, const char* const _extension)
+	{
+		juce::StringArray names;
+		if(_folder == juce::File())
+			return names;
+		for(const auto& file : _folder.findChildFiles(juce::File::findFiles, false, juce::String("*") + _extension))
+			names.add(file.getFileNameWithoutExtension());
+		names.sortNatural();
+		return names;
+	}
+
+	// The record of a library file. Empty if the file is damaged or not of this kind.
+	std::vector<uint8_t> libraryRecord(const std::vector<uint8_t>& _file, const char* const _header, const size_t _size)
+	{
+		if(_file.size() != g_kitHeaderSize + _size + g_kitChecksumSize
+			|| !std::equal(_file.begin(), _file.begin() + g_kitHeaderSize, _header))
+			return {};
+		std::vector<uint8_t> record(_file.begin() + g_kitHeaderSize, _file.end() - g_kitChecksumSize);
+		uint32_t checksum = 0;
+		for(auto it = _file.end() - g_kitChecksumSize; it != _file.end(); ++it)
+			checksum = checksum << 8 | *it;
+		return checksum == kitChecksum(record) ? record : std::vector<uint8_t>();
 	}
 
 	bool isUsableFileName(const juce::String& _name)
@@ -951,6 +983,8 @@ namespace mdJucePlugin
 			? m_deviceHomePath.value_or(std::string()) : getDataFolder(), _model))
 		, m_kitFolder(kitFolder(_ephemeralConfig
 			? m_deviceHomePath.value_or(std::string()) : getDataFolder(), _model))
+		, m_patternFolder(m_kitFolder == juce::File() ? juce::File()
+			: m_kitFolder.getParentDirectory().getSiblingFile("patterns").getChildFile(m_kitFolder.getFileName()))
 	{
 		// A profile build keeps its own data folder, but finds firmware in the normal build's roms folder too.
 		if(*GEARMULATOR_STANDALONE_PROFILE)
@@ -1887,13 +1921,7 @@ namespace mdJucePlugin
 
 	juce::StringArray AudioPluginAudioProcessor::getKits() const
 	{
-		juce::StringArray names;
-		if(m_kitFolder == juce::File())
-			return names;
-		for(const auto& file : m_kitFolder.findChildFiles(juce::File::findFiles, false, juce::String("*") + g_kitExtension))
-			names.add(file.getFileNameWithoutExtension());
-		names.sortNatural();
-		return names;
+		return filesIn(m_kitFolder, g_kitExtension);
 	}
 
 	bool AudioPluginAudioProcessor::resetLcdControl(const lcdInteraction::State& _state, const md::FrontPanel& _panel,
@@ -2111,17 +2139,21 @@ namespace mdJucePlugin
 			_error = "The machine is still starting or busy. Try again in a moment.";
 			return false;
 		}
-		const auto* const header = kitHeader(m_model);
-		std::vector<uint8_t> bytes(header, header + g_kitHeaderSize);
-		bytes.insert(bytes.end(), record.begin(), record.end());
-		const auto checksum = kitChecksum(record);
+		return writeLibraryFile(m_kitFolder.getChildFile(_name + g_kitExtension), kitHeader(m_model), record, _error);
+	}
+
+	bool AudioPluginAudioProcessor::writeLibraryFile(const juce::File& _file, const char* const _header,
+		const std::vector<uint8_t>& _record, juce::String& _error) const
+	{
+		std::vector<uint8_t> bytes(_header, _header + g_kitHeaderSize);
+		bytes.insert(bytes.end(), _record.begin(), _record.end());
+		const auto checksum = kitChecksum(_record);
 		for(int shift = 24; shift >= 0; shift -= 8)
 			bytes.push_back(static_cast<uint8_t>(checksum >> shift));
-		const auto file = m_kitFolder.getChildFile(_name + g_kitExtension);
-		if(m_kitFolder.createDirectory().failed()
-			|| !baseLib::filesystem::writeFileAtomic(file.getFullPathName().toStdString(), bytes))
+		if(_file.getParentDirectory().createDirectory().failed()
+			|| !baseLib::filesystem::writeFileAtomic(_file.getFullPathName().toStdString(), bytes))
 		{
-			_error = "Could not write " + file.getFullPathName();
+			_error = "Could not write " + _file.getFullPathName();
 			return false;
 		}
 		return true;
@@ -2137,28 +2169,32 @@ namespace mdJucePlugin
 			_error = "Could not read " + file.getFullPathName();
 			return false;
 		}
-		const size_t recordSize = md::RamBridge::layoutFor(m_model).kitRecordBytes;
-		std::vector<uint8_t> record;
-		uint32_t checksum = 0;
-		if(bytes.size() == g_kitHeaderSize + recordSize + g_kitChecksumSize
-			&& std::equal(bytes.begin(), bytes.begin() + g_kitHeaderSize, kitHeader(m_model)))
-		{
-			record.assign(bytes.begin() + g_kitHeaderSize, bytes.end() - g_kitChecksumSize);
-			for(auto it = bytes.end() - g_kitChecksumSize; it != bytes.end(); ++it)
-				checksum = checksum << 8 | *it;
-		}
-		if(record.empty() || checksum != kitChecksum(record))
+		const auto record = libraryRecord(bytes, kitHeader(m_model), md::RamBridge::layoutFor(m_model).kitRecordBytes);
+		if(record.empty())
 		{
 			_error = "\"" + _name + "\" is damaged or is not a kit for this machine.";
 			return false;
 		}
+		return loadIntoMachine({}, record, _error);
+	}
+
+	bool AudioPluginAudioProcessor::loadIntoMachine(const std::vector<uint8_t>& _pattern,
+		const std::vector<uint8_t>& _kit, juce::String& _error)
+	{
 		ReplacedKit replaced;
-		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		if(!withPatchMemory([&](md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
 		{
 			replaced.slot = _bridge.currentKit(_memory);
 			replaced.stored = _bridge.readStoredKit(_memory, replaced.slot);
 			replaced.live = _bridge.readLiveKit(_memory);
-			return _bridge.writeStoredKit(_memory, replaced.slot, record);
+			if(!_pattern.empty())
+			{
+				replaced.pattern = _bridge.currentPattern(_memory);
+				replaced.patternBytes = _bridge.readPatternBytes(_memory, replaced.pattern);
+				if(replaced.stored.empty() || !_bridge.replacePattern(_memory, replaced.pattern, _pattern, replaced.slot))
+					return false;
+			}
+			return _bridge.writeStoredKit(_memory, replaced.slot, _kit);
 		}))
 		{
 			_error = "The machine is still starting or busy. Try again in a moment.";
@@ -2170,10 +2206,88 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	juce::StringArray AudioPluginAudioProcessor::getPatterns() const
+	{
+		return filesIn(m_patternFolder, g_patternExtension);
+	}
+
+	juce::String AudioPluginAudioProcessor::getCurrentPatternName()
+	{
+		int pattern = -1;
+		(void)withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			pattern = _bridge.currentPattern(_memory);
+			return true;
+		});
+		return juce::String(SequencerModel::patternName(pattern));
+	}
+
+	bool AudioPluginAudioProcessor::savePattern(const juce::String& _name, juce::String& _error)
+	{
+		_error.clear();
+		if(!isUsableFileName(_name))
+		{
+			_error = "This name cannot be used for a file.";
+			return false;
+		}
+		std::vector<uint8_t> record;
+		if(m_patternFolder == juce::File() || !withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			record = _bridge.readPatternBytes(_memory, _bridge.currentPattern(_memory));
+			const auto kit = _bridge.readLiveKit(_memory);
+			record.insert(record.end(), kit.begin(), kit.end());
+			return true;
+		}))
+		{
+			_error = "The machine is still starting or busy. Try again in a moment.";
+			return false;
+		}
+		return writeLibraryFile(m_patternFolder.getChildFile(_name + g_patternExtension), patternHeader(m_model), record,
+			_error);
+	}
+
+	bool AudioPluginAudioProcessor::loadPattern(const juce::String& _name, juce::String& _error)
+	{
+		_error.clear();
+		const auto file = m_patternFolder.getChildFile(_name + g_patternExtension);
+		std::vector<uint8_t> bytes;
+		if(!baseLib::filesystem::readFile(bytes, file.getFullPathName().toStdString()))
+		{
+			_error = "Could not read " + file.getFullPathName();
+			return false;
+		}
+		const auto patternBytes = md::RamBridge(m_model).patternByteCount();
+		const auto record = libraryRecord(bytes, patternHeader(m_model),
+			patternBytes + md::RamBridge::layoutFor(m_model).kitRecordBytes);
+		if(record.empty())
+		{
+			_error = "\"" + _name + "\" is damaged or is not a pattern for this machine.";
+			return false;
+		}
+		const auto kit = record.begin() + static_cast<std::ptrdiff_t>(patternBytes);
+		return loadIntoMachine({record.begin(), kit}, {kit, record.end()}, _error);
+	}
+
+	bool AudioPluginAudioProcessor::deletePattern(const juce::String& _name, juce::String& _error)
+	{
+		_error.clear();
+		const auto file = m_patternFolder.getChildFile(_name + g_patternExtension);
+		if(!file.existsAsFile() || file.deleteFile())
+			return true;
+		_error = "Could not delete " + file.getFullPathName();
+		return false;
+	}
+
+	bool AudioPluginAudioProcessor::canUndoPatternLoad() const
+	{
+		const std::lock_guard lock(m_replacedKitMutex);
+		return m_replacedKit && m_replacedKit->pattern >= 0;
+	}
+
 	bool AudioPluginAudioProcessor::canUndoKitLoad() const
 	{
 		const std::lock_guard lock(m_replacedKitMutex);
-		return m_replacedKit.has_value();
+		return m_replacedKit && m_replacedKit->pattern < 0;
 	}
 
 	bool AudioPluginAudioProcessor::undoKitLoad(juce::String& _error)
@@ -2187,8 +2301,10 @@ namespace mdJucePlugin
 		if(!replaced)
 			return false;
 		bool playing = false;
-		if(!withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		if(!withPatchMemory([&](md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
 		{
+			if(replaced->pattern >= 0)
+				_bridge.replacePattern(_memory, replaced->pattern, replaced->patternBytes);
 			// Unsaved edits can only come back into the kit that is still playing.
 			playing = _bridge.currentKit(_memory) == replaced->slot;
 			return _bridge.writeStoredKit(_memory, replaced->slot, playing ? replaced->live : replaced->stored);

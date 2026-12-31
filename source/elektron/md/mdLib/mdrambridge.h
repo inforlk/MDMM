@@ -72,6 +72,7 @@ namespace md
 		// Pattern record offsets. swingAmount is a big-endian 32-bit word; accentAmount and scale are zero on the MM,
 		// which has no accent and keeps only the length.
 		uint32_t swingAmount, accentAmount, tempoMultiplier, scale;
+		uint32_t patternKit;	// the kit the pattern plays with
 		uint32_t tempo;	// the tempo the sequencer runs at, bpm x 24, big-endian 16-bit
 		// The stored kits, one record after the other, and the live copy the machine plays in the same format.
 		uint32_t kits, kitRecords, kitRecordBytes, workingKitRecord, currentKit;
@@ -285,6 +286,11 @@ namespace md
 		void writeBaseChannel(RamBridgeMemory& _mem, uint8_t _channel) const;
 		std::vector<uint8_t> readPatternBytes(RamBridgeMemory& _mem, int _pattern) const;
 		void writePatternBytes(RamBridgeMemory& _mem, int _pattern, const std::vector<uint8_t>& _bytes);
+		// Puts readPatternBytes() of any pattern in _pattern, also while it plays. It plays with stored kit _kit from
+		// then on, or with the one in the bytes. False, with nothing written, unless they are whole.
+		bool replacePattern(RamBridgeMemory& _mem, int _pattern, const std::vector<uint8_t>& _bytes, int _kit = -1);
+		size_t patternByteCount() const;
+		int currentPattern(RamBridgeMemory& _mem) const;	// the one playing, or selected
 
 		// Any one producer thread.
 		bool submit(const RamEdit& _edit);

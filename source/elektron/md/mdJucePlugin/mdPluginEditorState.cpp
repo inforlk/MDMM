@@ -167,6 +167,48 @@ namespace mdJucePlugin
 		_menu.addSubMenu("Kits", std::move(kits));
 	}
 
+	void PluginEditorState::addPatternMenu(juceRmlUi::Menu& _menu)
+	{
+		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+		const auto ready = processor.isKitLibraryReady();
+		const auto names = processor.getPatterns();
+		const auto current = processor.getCurrentPatternName();
+		juceRmlUi::Menu patterns;
+		patterns.addEntry("Save " + (current.isEmpty() ? std::string("Pattern") : current.toStdString())
+			+ " & Its Kit As...", ready, false, [this, &processor]
+		{
+			const auto kit = processor.getCurrentKitName();
+			chooseName("Name this pattern", processor.getPatternFolder(), ".pattern",
+				kit.isEmpty() ? juce::String("My Pattern") : kit,
+				[&processor](const juce::String& _n, juce::String& _e) { return processor.savePattern(_n, _e); });
+		});
+		patterns.addEntry("Undo Last Pattern Load", ready && processor.canUndoPatternLoad(), false, [this, &processor]
+		{
+			run([&processor](const juce::String&, juce::String& _e) { return processor.undoKitLoad(_e); }, {});
+		});
+		if(!names.isEmpty())
+		{
+			patterns.addSeparator();
+			juceRmlUi::Menu remove;
+			for(const auto& name : names)
+			{
+				patterns.addEntry(name.toStdString(), ready, false, [this, &processor, name]
+				{
+					run([&processor](const juce::String& _n, juce::String& _e)
+						{ return processor.loadPattern(_n, _e); }, name);
+				});
+				remove.addEntry(name.toStdString(), [this, &processor, name]
+				{
+					confirmRemoval("pattern", name, [&processor](const juce::String& _n, juce::String& _e)
+						{ return processor.deletePattern(_n, _e); });
+				});
+			}
+			patterns.addSeparator();
+			patterns.addSubMenu("Delete", std::move(remove));
+		}
+		_menu.addSubMenu("Pattern & Kit", std::move(patterns));
+	}
+
 	void PluginEditorState::showError(const juce::String& _error) const
 	{
 		genericUI::MessageBox::showOk(genericUI::MessageBox::Icon::Warning,
@@ -270,6 +312,7 @@ namespace mdJucePlugin
 					[editor] { editor->setSamplesViewOpen(!editor->isSamplesViewOpen()); });
 		}
 		addKitMenu(_menu);
+		addPatternMenu(_menu);
 		addMemoryMenu(_menu);
 		_menu.addSeparator();
 		addMachineMenus(_menu);
