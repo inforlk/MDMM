@@ -76,14 +76,10 @@ button, .elektronBoardKey
 	image-color: #ffffff;
 }
 
-/* The main actions of a settings page: one plain face, large type, each with its explanation beside it. */
-.elektronPanel .settings-action, .elektronPanel .settings-action:active
+/* The buttons of the settings pages: one plain light face with dark type. */
+.elektronPanel .settings-page .button, .elektronPanel .settings-page .button:active,
+.elektronPanel .settings-page .button:checked
 {
-	display: block;
-	width: 100%;
-	box-sizing: border-box;
-	padding: 0.55em 0.5em 0.55em 0.5em;
-	font-size: 1.15em;
 	font-weight: bold;
 	color: #15181a;
 	background-color: #e4e6e3;
@@ -93,14 +89,33 @@ button, .elektronBoardKey
 	decorator: none;
 }
 
-.elektronPanel .settings-action:hover
+.elektronPanel .settings-page .button:hover
 {
 	background-color: #ffffff;
 }
 
-.elektronPanel .settings-action:active
+.elektronPanel .settings-page .button:active, .elektronPanel .settings-page .button:checked
 {
 	background-color: #b4b8b5;
+}
+
+/* In the rows of a table they stay clear of each other. */
+.elektronPanel .settings-page td .button
+{
+	display: inline-block;
+	padding: 0.2em 0.8em 0.2em 0.8em;
+	margin: 0.1em 0.5em 0.1em 0em;
+}
+
+/* The main actions: larger, all of one width, each with its explanation beside it. */
+.elektronPanel .settings-page td .settings-action
+{
+	display: block;
+	margin: 0em;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 0.55em 0.5em 0.55em 0.5em;
+	font-size: 1.15em;
 }
 
 .elektronPanel .settings-action.unavailable
