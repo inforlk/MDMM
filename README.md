@@ -3,8 +3,8 @@
 MDMM is based on [gearmulator-md-mm](https://github.com/joelanders/gearmulator-md-mm)
 by **joelanders**, which emulates the Elektron Machinedrum and Monomachine and is itself based
 on [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects. The emulation
-is their work. MDMM adds a **pattern editor**, a **mixer**, **drawn panels, light and dark**, an **output for each
-track**, a **startup memory**, a **kit library**, **patterns you drag out as MIDI**, **knobs you can
+is their work. MDMM adds a **pattern editor**, a **mixer**, **your own samples in the Machinedrum**, **drawn panels,
+light and dark**, an **output for each track**, a **startup memory**, a **kit library**, **patterns you drag out as MIDI**, **knobs you can
 automate**, the **CLAP** format and **lower CPU use**.
 
 There are two plug-ins: **MDMM Machinedrum** and **MDMM Monomachine**.
@@ -175,6 +175,8 @@ while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 Drop files on a slot or click the box to choose them, and press **Send to machine**. They become mono, 16 bit and at
 most 44.1 kHz. Then put that ROM machine on a track. The samples stay in the DAW's project.
 
+![Samples of the Machinedrum, with the wave of a ROM slot](doc/mdmm-metcha/samples.png)
+
 **Start With DAW.** With the tick, the DAW's Play also starts the machine's pattern. Click it to take the tick away
 and play the machine only with your MIDI clips. The project keeps the choice.
 
@@ -215,6 +217,9 @@ CPU time to play 60 seconds, median of 5 runs:
 |---|---|---|---|
 | Machinedrum | 15.8 s | 15.1 s | about 4 % less |
 | Monomachine | 23.6 s | 22.7 s | about 4 % less |
+
+Version 1.0.6 uses the same CPU as 1.0.5 with the track outputs off, and its output is bit-identical. With the track
+outputs on it used about 13 % more on the Machinedrum and 3 % more on the Monomachine.
 
 PGO builds need your own firmware for
 training and are made with `scripts/windows/build_mdmm_pgo.ps1`.
