@@ -326,6 +326,44 @@ namespace
 		require(!processor.checkBusesLayoutSupported(layout), "a layout without the last track was accepted");
 	}
 
+	// The choice in the menu counts for the next instance
+	void verifyTrackOutputsSetting(const md::MachineModel _model)
+	{
+		const auto name = _model == md::MachineModel::Monomachine ? "Monomachine" : "Machinedrum";
+		// A processor with stored settings moves the ones of old versions into its data folder, which is a temporary one here
+		juce::PropertiesFile::Options old;
+		old.applicationName = old.folderName = juce::String("DSP56300Emulator") + name;
+		old.osxLibrarySubFolder = "Application Support/" + old.applicationName;
+		old.filenameSuffix = ".settings";
+		if(old.getDefaultFile().existsAsFile())
+		{
+			std::cout << "Track output setting not tested, there are settings of an old version\n";
+			return;
+		}
+
+		const auto* const previousValue = std::getenv("GEARMULATOR_DATA_ROOT");
+		const std::string previous = previousValue ? previousValue : "";
+		const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+			.getNonexistentChildFile("mdTrackOutputsSetting", {});
+		require(folder.createDirectory().wasOk(), "no temporary data folder");
+		setDataRootEnvironment(folder.getFullPathName().toRawUTF8());
+		const auto countAndSet = [_model](const bool _wanted)
+		{
+			mdJucePlugin::AudioPluginAudioProcessor processor(_model, false);
+			const auto count = processor.getBusCount(false);
+			processor.setWantsTrackOutputs(_wanted);
+			return count;
+		};
+		const auto first = countAndSet(true);
+		const auto second = countAndSet(false);
+		const auto third = countAndSet(false);
+		setDataRootEnvironment(previousValue ? previous.c_str() : nullptr);
+		folder.deleteRecursively();
+		require(first == 3, "track outputs without asking for them");
+		require(second == 3 + static_cast<int>(md::trackCount(_model)), "the track output setting was not found again");
+		require(third == 3, "the track outputs did not go away");
+	}
+
 	void verifyStandaloneLayout(const md::MachineModel _model)
 	{
 		require(!juce::StandalonePluginHolder::shouldAutoOpenAudioInput(2),
@@ -722,8 +760,10 @@ int main()
 	{
 		verifyModel(md::MachineModel::Machinedrum);
 		verifyTrackOutputs(md::MachineModel::Machinedrum);
+		verifyTrackOutputsSetting(md::MachineModel::Machinedrum);
 		verifyModel(md::MachineModel::Monomachine);
 		verifyTrackOutputs(md::MachineModel::Monomachine);
+		verifyTrackOutputsSetting(md::MachineModel::Monomachine);
 		verifyStandaloneLayout(md::MachineModel::Machinedrum);
 		verifyStandaloneLayout(md::MachineModel::Monomachine);
 		verifySparseDeviceCallbacks();

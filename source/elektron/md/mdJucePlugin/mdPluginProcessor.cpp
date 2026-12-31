@@ -11,6 +11,7 @@
 // ReSharper disable once CppUnusedIncludeDirective
 #include "BinaryData.h"
 #include "jucePluginLib/processorPropertiesInit.h"
+#include "jucePluginLib/tools.h"
 
 #include "mdLib/mddevice.h"
 #include "mdLib/mdplusdrive.h"
@@ -964,8 +965,11 @@ namespace mdJucePlugin
 		// The standalone plays the main outputs only
 		if(juce::PluginHostType::getPluginLoadedAs() == juce::AudioProcessor::wrapperType_Standalone)
 			return false;
-		// The processor's own settings are not there yet when its buses are made
-		return juce::PropertiesFile(getOptions(_model, false)).getBoolValue("trackOutputs", false);
+		// The processor's own settings are not there yet when its buses are made. This is their file, see getConfigFile()
+		const auto properties = makeProcessorProperties(_model);
+		const auto file = juce::File(pluginLib::Tools::getPublicDataFolder(properties.vendor, properties.dataFolderName))
+			.getChildFile("config").getChildFile(properties.name + ".xml");
+		return juce::PropertiesFile(file, getOptions(_model, false)).getBoolValue("trackOutputs", false);
 	}
 
 	void AudioPluginAudioProcessor::setWantsTrackOutputs(const bool _wanted)
