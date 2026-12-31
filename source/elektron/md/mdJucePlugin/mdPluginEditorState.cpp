@@ -271,6 +271,11 @@ namespace mdJucePlugin
 	void PluginEditorState::addMachineMenus(juceRmlUi::Menu& _menu)
 	{
 		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+		if(!processor.isStandalone())
+		{
+			const auto starts = processor.startsWithHost();
+			_menu.addEntry("Start with DAW", true, starts, [&processor, starts] { processor.setStartsWithHost(!starts); });
+		}
 		const auto external = processor.isTempoExternal();
 		juceRmlUi::Menu tempo;
 		tempo.addEntry("Internal", external.has_value(), external == false,
@@ -281,9 +286,6 @@ namespace mdJucePlugin
 		_menu.addSubMenu("Tempo sync", std::move(tempo));
 		if(!processor.isStandalone())
 		{
-			const auto starts = processor.startsWithHost();
-			_menu.addEntry("Start with DAW", true, starts, [&processor, starts] { processor.setStartsWithHost(!starts); });
-
 			const auto wanted = processor.wantsTrackOutputs();
 			juceRmlUi::Menu tracks;
 			tracks.addEntry("Off", true, !wanted, [&processor] { processor.setWantsTrackOutputs(false); });
