@@ -121,6 +121,149 @@ namespace mdJucePlugin
 		return names[_note % 12] + std::to_string(_note / 12 - 2);
 	}
 
+	const std::vector<SequencerModel::Scale>& SequencerModel::scales()
+	{
+		static const std::vector<Scale> all{{"No scale", 0xfff}, {"Major", 0xab5}, {"Minor", 0x5ad},
+			{"Harmonic minor", 0x9ad}, {"Melodic minor", 0xaad}, {"Dorian", 0x6ad}, {"Phrygian", 0x5ab},
+			{"Lydian", 0xad5}, {"Mixolydian", 0x6b5}, {"Locrian", 0x56b}, {"Major pentatonic", 0x295},
+			{"Minor pentatonic", 0x4a9}, {"Blues", 0x4e9}, {"Phrygian dominant", 0x5b3}, {"Hungarian minor", 0x9cd},
+			{"Whole tone", 0x555}};
+		return all;
+	}
+
+	void SequencerModel::setScale(const int _scale)
+	{
+		if(_scale < 0 || _scale >= static_cast<int>(scales().size()) || _scale == m_scale)
+			return;
+		m_scale = _scale;
+		++m_tracksRevision;
+	}
+
+	void SequencerModel::setScaleRoot(const int _root)
+	{
+		if(_root < 0 || _root >= 12 || _root == m_scaleRoot)
+			return;
+		m_scaleRoot = _root;
+		++m_tracksRevision;
+	}
+
+	void SequencerModel::toggleScaleLock()
+	{
+		if(m_scale == 0)
+			return;
+		m_scaleLock = !m_scaleLock;
+		++m_tracksRevision;
+	}
+
+	std::string SequencerModel::scaleText() const
+	{
+		const std::string name = scales()[static_cast<size_t>(m_scale)].name;
+		if(m_scale == 0)
+			return name;
+		const auto root = noteName(m_scaleRoot);
+		return root.substr(0, root.find('-')) + ' ' + name;
+	}
+
+	bool SequencerModel::inScale(const int _note) const
+	{
+		return (scales()[static_cast<size_t>(m_scale)].notes >> ((_note - m_scaleRoot + 12) % 12) & 1) != 0;
+	}
+
+	int SequencerModel::nearestInScale(const int _note) const
+	{
+		for(int d = 0; d < 12; ++d)
+		{
+			if(_note - d >= 0 && inScale(_note - d))
+				return _note - d;
+			if(_note + d <= 127 && inScale(_note + d))
+				return _note + d;
+		}
+		return _note;
+	}
+
+	int SequencerModel::snapNote(const int _note) const
+	{
+		return scaleLock() ? nearestInScale(_note) : _note;
+	}
+
+	std::vector<SequencerModel::Trig> SequencerModel::noteTrigs() const
+	{
+		auto out = m_picked;
+		if(out.empty())
+			for(int s = 0; s < steps(); ++s)
+				out.push_back({m_track, s});
+		out.erase(std::remove_if(out.begin(), out.end(), [this](const Trig& _t)
+			{ return note(_t.track, _t.step) < 0; }), out.end());
+		return out;
+	}
+
+	std::vector<md::RamEdit> SequencerModel::noteShiftEdits(const int _shift)
+	{
+		std::vector<md::RamEdit> out;
+		for(const auto& t : noteTrigs())
+		{
+			auto n = note(t.track, t.step) + _shift;
+			if(scaleLock() && std::abs(_shift) < 12)
+				while(n >= 0 && n <= 127 && !inScale(n))
+					n += _shift;
+			if(n < 0 || n > 127)
+				return {};
+			out.push_back(noteEdit(t.track, t.step, n));
+		}
+		m_notesScrolled = false;	// the lane goes along
+		return out;
+	}
+
+	std::vector<md::RamEdit> SequencerModel::fitScaleEdits() const
+	{
+		std::vector<md::RamEdit> out;
+		for(const auto& t : noteTrigs())
+			if(const auto n = note(t.track, t.step); !inScale(n))
+				out.push_back(noteEdit(t.track, t.step, nearestInScale(n)));
+		return out;
+	}
+
+	SequencerModel::Rect SequencerModel::noteShiftButton(const int _shift) const
+	{
+		return {_shift < 0 ? 70.0f : 97.0f, notesTop() + (std::abs(_shift) == 12 ? 61.0f : 83.0f), 25.0f, 18.0f};
+	}
+
+	// The scales open over the tracks, so that the notes lane shows what they do.
+	SequencerModel::Rect SequencerModel::scalesRect() const
+	{
+		constexpr auto height = g_menuPad * 2 + g_menuTitle + 30.0f + 8 * (g_patternCellHeight + g_patternGap);
+		return {10.0f, scaleButton().y - 4.0f - height, 320.0f, height};
+	}
+
+	SequencerModel::Rect SequencerModel::scaleRootRect(const int _root) const
+	{
+		const auto r = scalesRect();
+		const auto w = (r.w - 2 * g_menuPad + g_patternGap) / 12;
+		return {r.x + g_menuPad + w * static_cast<float>(_root), r.y + g_menuPad + g_menuTitle, w - g_patternGap,
+			g_patternCellHeight};
+	}
+
+	SequencerModel::Rect SequencerModel::scaleCellRect(const int _scale) const
+	{
+		const auto r = scalesRect();
+		const auto w = (r.w - 2 * g_menuPad + g_patternGap) / 2;
+		return {r.x + g_menuPad + w * static_cast<float>(_scale / 8), r.y + g_menuPad + g_menuTitle + 30.0f
+			+ static_cast<float>(_scale % 8) * (g_patternCellHeight + g_patternGap), w - g_patternGap, g_patternCellHeight};
+	}
+
+	SequencerModel::Hit SequencerModel::scalesHit(const float _x, const float _y) const
+	{
+		Hit hit;
+		hit.kind = scalesRect().contains(_x, _y) ? HitKind::MenuInside : HitKind::MenuOutside;
+		for(int i = 0; i < 12; ++i)
+			if(scaleRootRect(i).contains(_x, _y))
+				hit = {HitKind::ScaleRoot, -1, -1, i};
+		for(int i = 0; i < static_cast<int>(scales().size()); ++i)
+			if(scaleCellRect(i).contains(_x, _y))
+				hit = {HitKind::ScaleCell, -1, -1, i};
+		return hit;
+	}
+
 	// Mutes and solos
 
 	bool SequencerModel::muted(const int _track) const
@@ -614,6 +757,9 @@ namespace mdJucePlugin
 		// While tracks are soloed, the mutes set here are only here: "s solos mutes", as track masks.
 		if(m_solos)
 			out += "s " + std::to_string(m_solos) + ' ' + std::to_string(m_userMutes) + '\n';
+		// The notes' scale: "n root scale lock".
+		if(m_scale > 0 || m_scaleRoot > 0 || m_scaleLock)
+			out += "n " + std::to_string(m_scaleRoot) + ' ' + std::to_string(m_scale) + (m_scaleLock ? " 1\n" : " 0\n");
 		return out;
 	}
 
@@ -623,6 +769,8 @@ namespace mdJucePlugin
 		m_track = 0;
 		m_params.fill(-1);
 		m_solos = 0;
+		m_scale = m_scaleRoot = 0;
+		m_scaleLock = m_scales = false;
 		std::stringstream lines(_text);
 		std::string line;
 		while(std::getline(lines, line))
@@ -640,6 +788,14 @@ namespace mdJucePlugin
 				continue;
 			if(kind == 'p' && a < static_cast<unsigned>(m_tracks) && b < static_cast<unsigned>(m_layout.lockParams))
 				m_params[a] = static_cast<int>(b);
+			else if(kind == 'n' && a < 12 && b < scales().size())
+			{
+				unsigned lock = 0;
+				ss >> lock;
+				m_scaleRoot = static_cast<int>(a);
+				m_scale = static_cast<int>(b);
+				m_scaleLock = lock == 1;
+			}
 			else if(kind == 's')
 			{
 				m_solos = static_cast<uint16_t>(a & trackMask());
@@ -1228,6 +1384,8 @@ namespace mdJucePlugin
 		}
 		if(m_machinesTrack >= 0)
 			return machinesHit(_x, _y);
+		if(m_scales)
+			return scalesHit(_x, _y);
 		if(_y < g_topBar)
 			return topBarHit(_x, _y);
 		if(_y < g_topBar + g_strip)
@@ -1403,13 +1561,33 @@ namespace mdJucePlugin
 			hit.kind = HitKind::MarkAll;
 			return hit;
 		}
+		if(hasNotes() && !inSteps)
+		{
+			if(scaleButton().contains(_x, _y))
+				hit.kind = HitKind::ScaleButton;
+			else if(scaleLockButton().contains(_x, _y))
+				hit.kind = HitKind::ScaleLock;
+			else if(fitScaleButton().contains(_x, _y))
+				hit.kind = HitKind::FitScale;
+			for(const auto shift : {12, -12, 1, -1})
+			{
+				if(!noteShiftButton(shift).contains(_x, _y))
+					continue;
+				hit.kind = HitKind::NoteShift;
+				hit.param = shift;
+			}
+			return hit.kind == HitKind::None ? Hit{} : hit;
+		}
 		if(!inSteps)
 			return {};
 		hit.step = stepAt(_x);
 		if(hasNotes() && _y >= notesTop() && _y < notesTop() + notesHeight())
 		{
 			hit.kind = HitKind::Note;
+			// Off the step's own note, the row that a click would take.
 			hit.param = noteAt(_y);
+			if(hit.param != note(m_track, hit.step))
+				hit.param = snapNote(hit.param);
 			return hit;
 		}
 		if(_y < laneTop() || !trig(m_track, hit.step))
@@ -2421,8 +2599,8 @@ namespace mdJucePlugin
 		{
 			const auto s = (_step - i + n) % n;
 			if(trig(_track, s) && notes[static_cast<size_t>(s)] != g_none)
-				return notes[static_cast<size_t>(s)];
+				return static_cast<uint8_t>(snapNote(notes[static_cast<size_t>(s)]));
 		}
-		return g_defaultNote;
+		return static_cast<uint8_t>(snapNote(g_defaultNote));
 	}
 }

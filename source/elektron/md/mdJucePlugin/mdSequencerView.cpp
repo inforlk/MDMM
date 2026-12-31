@@ -385,7 +385,8 @@ namespace mdJucePlugin
 			return;
 		m_canvas->repaint();
 		// Under what opens over the board, as it is not part of the board's canvas.
-		const auto show = m_model.hasView() && !m_model.menuOpen() && m_model.machinesTrack() < 0;
+		const auto show = m_model.hasView() && !m_model.menuOpen() && m_model.machinesTrack() < 0
+			&& !m_model.scalesOpen();
 		if(!m_midiButton || show == m_overlaysShown)
 			return;
 		m_overlaysShown = show;
@@ -536,6 +537,7 @@ namespace mdJucePlugin
 		}
 		paintMenu(_g);
 		paintMachines(_g);
+		paintScales(_g);
 	}
 
 	void SequencerView::paintViewTabs(juce::Graphics& _g, const Model::ViewTab _shown, const Model::ViewTab _hot)
@@ -1069,12 +1071,21 @@ namespace mdJucePlugin
 			const auto k = n % 12;
 			const auto black = k == 1 || k == 3 || k == 6 || k == 8 || k == 10;
 			const auto y = m.noteY(n);
-			_g.setColour(rgb(black ? 0x2a2d33 : 0xaab0b9));
+			// With a scale its rows stand out, the root's most, and the others go dark.
+			const auto in = m.inScale(n);
+			const auto root = m.scale() > 0 && k == m.scaleRoot();
+			_g.setColour(rgb(black ? 0x2a2d33 : 0xaab0b9, in ? 1.0f : 0.4f));
 			_g.fillRect(kx, y, keyboard, h - 0.6f);
 			for(int s = m.firstStep(); s < m.endStep(); ++s)
 			{
 				const auto hot = hover.kind == HitKind::Note && hover.step == s && hover.param == n;
-				_g.setColour(rgb(hot ? g_button : black ? ground(s, 0x17191c, 0x141619) : ground(s, 0x212429, 0x1c1e22)));
+				if(hot)
+					_g.setColour(rgb(g_button));
+				else if(m.scale() > 0)
+					_g.setColour(rgb(root ? ground(s, 0x3f4552, 0x383e4a) : in ? ground(s, 0x292d35, 0x24282f)
+						: ground(s, 0x141618, 0x111214)));
+				else
+					_g.setColour(rgb(black ? ground(s, 0x17191c, 0x141619) : ground(s, 0x212429, 0x1c1e22)));
 				_g.fillRect(m.stepX(s), y, sw - 0.6f, h - 0.6f);
 			}
 			if(k == 0)
@@ -1093,7 +1104,9 @@ namespace mdJucePlugin
 				continue;
 			const auto picked = m.isPicked(t, s);
 			const auto hot = hover.kind == HitKind::Note && hover.step == s && hover.param == n;
-			_g.setColour(colour.withAlpha((picked || hot ? 1.0f : 0.7f) * (m.silent(t) ? 0.45f : 1.0f)));
+			// A note outside the scale is orange.
+			_g.setColour((m.inScale(n) ? colour : rgb(g_offScale))
+				.withAlpha((picked || hot ? 1.0f : 0.7f) * (m.silent(t) ? 0.45f : 1.0f)));
 			_g.fillRoundedRectangle(rect(r), 1.5f);
 			if(picked)
 			{
@@ -1110,7 +1123,7 @@ namespace mdJucePlugin
 			juce::Path p;
 			const auto y = up ? m.notesTop() + 20.0f : m.notesTop() + m.notesHeight() - 10.0f;
 			const auto d = up ? 1.0f : -1.0f;
-			p.addTriangle(14.0f, y + 3.0f * d, 22.0f, y + 3.0f * d, 18.0f, y - 3.0f * d);
+			p.addTriangle(126.0f, y + 3.0f * d, 134.0f, y + 3.0f * d, 130.0f, y - 3.0f * d);
 			_g.fillPath(p);
 		}
 		// The note under the pointer, or the selected ones'.
@@ -1128,6 +1141,79 @@ namespace mdJucePlugin
 			label = lo == hi ? Model::noteName(lo) : Model::noteName(lo) + "\xe2\x80\x93" + Model::noteName(hi);
 		if(!label.empty())
 			text(_g, label, {50.0f, m.notesTop(), 70.0f, 14.0f}, 10.5f, rgb(g_bright));
+		paintScaleButtons(_g);
+	}
+
+	void SequencerView::paintScaleButtons(juce::Graphics& _g) const
+	{
+		// Beside the notes: the scale, whether it holds them, and what moves the selected ones or the track's.
+		const auto& m = m_model;
+		const auto& hover = m.hover();
+		const auto button = [&](const Model::Rect& _r, const HitKind _kind, const int _param, const std::string& _label,
+			const bool _enabled)
+		{
+			const auto hot = _enabled && hover.kind == _kind && hover.param == _param;
+			_g.setColour(rgb(hot ? g_tabOn : g_button));
+			_g.fillRoundedRectangle(rect(_r), 3.0f);
+			text(_g, _label, rect(_r), 10.5f, rgb(!_enabled ? g_off : hot ? g_bright : g_soft),
+				juce::Justification::centred);
+		};
+		const auto on = m.scale() > 0;
+		const auto name = rect(m.scaleButton());
+		const auto hot = hover.kind == HitKind::ScaleButton || m.scalesOpen();
+		_g.setColour(rgb(hot ? g_tabOn : g_button));
+		_g.fillRoundedRectangle(name, 3.0f);
+		_g.setColour(rgb(hot ? g_bright : on ? g_text : g_soft));
+		_g.setFont(juce::Font(10.5f));
+		_g.drawFittedText(utf8(on ? m.scaleText() : "Scale"), name.withTrimmedLeft(6.0f).withTrimmedRight(16.0f)
+			.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+		chevron(_g, name.getRight() - 10.0f, name.getCentreY());
+
+		const auto lock = rect(m.scaleLockButton());
+		const auto box = juce::Rectangle<float>(lock.getX() + 2.0f, lock.getCentreY() - 5.0f, 10.0f, 10.0f);
+		_g.setColour(m.scaleLock() ? rgb(g_launchOn) : rgb(on ? g_button : g_well));
+		_g.fillRoundedRectangle(box, 2.0f);
+		text(_g, "Lock to scale", lock.withTrimmedLeft(18.0f), 10.5f,
+			rgb(!on ? g_off : hover.kind == HitKind::ScaleLock || m.scaleLock() ? g_bright : g_label));
+
+		const auto row = [&](const int _shift, const char* const _name)
+		{
+			const auto r = m.noteShiftButton(_shift);
+			text(_g, _name, {10.0f, r.y, 58.0f, r.h}, 10.5f, rgb(g_label));
+			button(m.noteShiftButton(-_shift), HitKind::NoteShift, -_shift, "\xe2\x88\x92", true);
+			button(r, HitKind::NoteShift, _shift, "+", true);
+		};
+		row(12, "Octave");
+		row(1, m.scaleLock() ? "Scale step" : "Semitone");
+		button(m.fitScaleButton(), HitKind::FitScale, -1, "Fit to scale", on && !m.fitScaleEdits().empty());
+	}
+
+	void SequencerView::paintScales(juce::Graphics& _g) const
+	{
+		// The root notes, then the scales; the ones in use lit.
+		const auto& m = m_model;
+		if(!m.scalesOpen())
+			return;
+		const auto r = rect(m.scalesRect());
+		juce::DropShadow(juce::Colours::black.withAlpha(0.5f), 28, {0, 10}).drawForRectangle(_g, r.toNearestInt());
+		_g.setColour(rgb(g_menu));
+		_g.fillRoundedRectangle(r, 6.0f);
+		_g.setColour(rgb(g_menuEdge));
+		_g.drawRoundedRectangle(r.reduced(0.5f), 6.0f, 1.0f);
+		textAt(_g, "Scale", r.getX() + Model::g_menuPad + 4.0f, r.getY() + Model::g_menuPad + 14.0f, 12.0f, rgb(g_bright));
+		const auto cell = [&](const Model::Rect& _r, const HitKind _kind, const int _param, const bool _current,
+			const std::string& _label)
+		{
+			const auto hot = m.hover().kind == _kind && m.hover().param == _param;
+			_g.setColour(rgb(_current ? g_toggleOn : hot ? g_menuHover : g_patternCell));
+			_g.fillRoundedRectangle(rect(_r), 3.0f);
+			text(_g, _label, rect(_r), 11.0f, rgb(_current || hot ? g_white : g_text), juce::Justification::centred);
+		};
+		static const char* const roots[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+		for(int i = 0; i < 12; ++i)
+			cell(m.scaleRootRect(i), HitKind::ScaleRoot, i, i == m.scaleRoot(), roots[i]);
+		for(int i = 0; i < static_cast<int>(Model::scales().size()); ++i)
+			cell(m.scaleCellRect(i), HitKind::ScaleCell, i, i == m.scale(), Model::scales()[static_cast<size_t>(i)].name);
 	}
 
 	void SequencerView::paintColumn(juce::Graphics& _g) const
@@ -1456,6 +1542,7 @@ namespace mdJucePlugin
 		case HitKind::MenuOutside:
 			m_model.closeMenu();
 			m_model.closeMachines();
+			m_model.closeScales();
 			m_model.setHover({});
 			break;
 		case HitKind::MenuInside:
@@ -1534,6 +1621,25 @@ namespace mdJucePlugin
 				m_assignMachine(hit.track, hit.param);
 			m_model.closeMachines();
 			m_model.setHover({});
+			break;
+		case HitKind::ScaleButton:
+			m_model.openScales();
+			m_model.setHover({});
+			break;
+		case HitKind::ScaleRoot:
+			m_model.setScaleRoot(hit.param);
+			break;
+		case HitKind::ScaleCell:
+			m_model.setScale(hit.param);
+			break;
+		case HitKind::ScaleLock:
+			m_model.toggleScaleLock();
+			break;
+		case HitKind::NoteShift:
+			submitAll(m_model.noteShiftEdits(hit.param));
+			break;
+		case HitKind::FitScale:
+			submitAll(m_model.fitScaleEdits());
 			break;
 		case HitKind::Mute:
 			m_model.clickMute(hit.track);
@@ -1773,14 +1879,14 @@ namespace mdJucePlugin
 			const auto delta = static_cast<int>(std::lround((m_downY - y) / m_model.semitone()));
 			for(auto& move : m_noteMoves)
 			{
-				const auto n = std::clamp(move.start + delta, 0, 127);
+				const auto n = m_model.snapNote(std::clamp(move.start + delta, 0, 127));
 				if(n == move.sent)
 					continue;
 				submit(m_model.noteEdit(move.trig.track, move.trig.step, n));
 				move.sent = n;
 			}
 			auto hot = m_downHit;
-			hot.param = std::clamp(m_downHit.param + delta, 0, 127);
+			hot.param = m_model.snapNote(std::clamp(m_downHit.param + delta, 0, 127));
 			m_model.setHover(hot);
 			repaint();
 			break;
@@ -2078,7 +2184,7 @@ namespace mdJucePlugin
 		// Cmd+Z undoes, Cmd+Shift+Z redoes (Ctrl on Windows and Linux, where Ctrl+Y redoes too). Cmd+C copies what the
 		// Copy button does and Cmd+V pastes it, trigs at the step under the pointer; Cmd+X cuts the selected trigs,
 		// and Delete or Backspace takes them away.
-		if(!m_open || m_gesture != Gesture::None || m_model.menuOpen())
+		if(!m_open || m_gesture != Gesture::None || m_model.menuOpen() || m_model.scalesOpen())
 			return;
 		const auto key = juceRmlUi::helper::getKeyIdentifier(_event);
 		const auto command = juceRmlUi::helper::getKeyModCommand(_event) || juceRmlUi::helper::getKeyModCtrl(_event);

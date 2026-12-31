@@ -939,6 +939,66 @@ namespace
 
 	// Patterns: the banks and the sixteen patterns of one; which pattern the board shows and when it follows the
 	// machine's; cues; and the length edit.
+	void testScales()
+	{
+		SequencerModel m(md::MachineModel::Monomachine, g_width, g_height);
+		auto view = makeView(0, 16);
+		view.trigs[0] = 1ull << 0 | 1ull << 4 | 1ull << 8;
+		view.notes[0][0] = 45;	// A
+		view.notes[0][4] = 46;	// A#
+		view.notes[0][8] = 48;	// C
+		m.setView(view);
+		require(m.scale() == 0 && m.inScale(46) && m.snapNote(46) == 46 && m.fitScaleEdits().empty(), "no scale");
+		m.toggleScaleLock();
+		require(!m.scaleLock(), "no lock without a scale");
+		m.setScale(2);
+		m.setScaleRoot(9);
+		require(m.scaleText() == "A Minor" && m.inScale(45) && !m.inScale(46) && m.inScale(48) && m.inScale(0),
+			"A minor");
+		require(m.snapNote(46) == 46, "only marked");
+		const auto fit = m.fitScaleEdits();
+		require(fit.size() == 1 && fit[0].step == 4 && fit[0].note == 45, "the note outside goes to the nearest");
+		auto up = m.noteShiftEdits(1);
+		require(up.size() == 3 && up[0].note == 46 && up[1].note == 47 && up[2].note == 49, "a semitone up");
+		up = m.noteShiftEdits(12);
+		require(up.size() == 3 && up[0].note == 57 && up[1].note == 58 && up[2].note == 60, "an octave up");
+		m.toggleScaleLock();
+		require(m.scaleLock() && m.snapNote(46) == 45 && m.snapNote(49) == 48, "locked");
+		up = m.noteShiftEdits(1);
+		require(up[0].note == 47 && up[1].note == 47 && up[2].note == 50, "a step of the scale up");
+		require(m.trigEdit(0, 6, true).note == 45, "a new trig in the scale");
+		const auto hit = m.hitTest(m.stepX(1) + 2, m.noteY(46) + 1);
+		require(hit.kind == HitKind::Note && hit.param == 45, "a click goes to the scale");
+		require(m.hitTest(m.stepX(4) + 2, m.noteY(46) + 1).param == 46, "a note outside can be taken");
+		m.clickCell(0, 8, false, false);
+		require(m.noteShiftEdits(-12).size() == 1, "only the selected one");
+		view.notes[0][8] = 120;
+		m.setView(view);
+		require(m.noteShiftEdits(12).empty(), "none past the range");
+
+		const auto b = m.scaleButton();
+		require(m.hitTest(b.x + 2, b.y + 2).kind == HitKind::ScaleButton, "the scales' button");
+		require(m.hitTest(m.noteShiftButton(-12).x + 2, m.noteShiftButton(-12).y + 2).param == -12, "octave down");
+		m.openScales();
+		const auto r = m.scalesRect();
+		require(r.y > 0 && r.bottom() < m.notesTop() + 18.0f, "the scales leave the notes in view");
+		for(int i = 0; i < static_cast<int>(SequencerModel::scales().size()); ++i)
+		{
+			const auto c = m.scaleCellRect(i);
+			const auto h = m.hitTest(c.x + 2, c.y + 2);
+			require(h.kind == HitKind::ScaleCell && h.param == i && c.right() <= r.right() && c.bottom() <= r.bottom(),
+				"a scale's cell");
+		}
+		require(m.hitTest(m.scaleRootRect(11).x + 2, m.scaleRootRect(11).y + 2).param == 11, "a root's cell");
+		require(m.hitTest(g_width - 4, g_height - 4).kind == HitKind::MenuOutside, "outside the scales");
+
+		SequencerModel other(md::MachineModel::Monomachine, g_width, g_height);
+		other.loadTracks(m.saveTracks());
+		require(other.scale() == 2 && other.scaleRoot() == 9 && other.scaleLock(), "the project keeps the scale");
+		other.loadTracks({});
+		require(other.scale() == 0 && other.scaleRoot() == 0 && !other.scaleLock(), "a project without one has none");
+	}
+
 	void testPatterns(const md::MachineModel _model)
 	{
 		SequencerModel m(_model, g_width, g_height);
@@ -1055,6 +1115,7 @@ int main()
 		testMarksTravel();
 		testTopBarAndMachines();
 		testMonomachine();
+		testScales();
 		testPatterns(md::MachineModel::Machinedrum);
 		testPatterns(md::MachineModel::Monomachine);
 		std::cout << "mdSequencerModelTest: PASS\n";

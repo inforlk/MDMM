@@ -85,5 +85,6 @@ namespace mdJucePlugin::board
 	inline constexpr uint32_t g_soloOn = 0x5d9fd8;
 	inline constexpr uint32_t g_onText = 0x16181b;
 	inline constexpr uint32_t g_launchOn = 0x63c46e;	// the machine plays the pattern
+	inline constexpr uint32_t g_offScale = 0xe0914a;	// a note outside the chosen scale
 	inline constexpr uint32_t g_patternCell = 0x1c1f23;
 }

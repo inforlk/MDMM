@@ -95,6 +95,8 @@ works on both machines, except where it says otherwise.
 | Alt + drag | Copies the selected trigs. |
 | Drag over the lock bars | Draws parameter locks. A right-click or a double click clears one. |
 | Notes lane (Monomachine) | Click puts or moves a note, right-click removes it, the wheel scrolls. |
+| **Scale** (Monomachine) | Marks the notes of a scale. **Lock to scale** keeps the notes you place or drag in it. |
+| **Octave**, **Semitone**, **Fit to scale** | Move the selected notes, or all of the track's, and take those outside to the scale. |
 | Double click a slider | The parameter's default value. |
 
 **Copy**, **Paste**, **Clear** and the arrows work on the selected trigs, on the track or on the whole

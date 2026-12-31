@@ -120,7 +120,13 @@ namespace mdJucePlugin
 			MenuOutside,	// anywhere outside what is open over the board: closes it
 			MenuInside,		// in it, on nothing in particular
 			MenuToggle,		// in the menu: a parameter's row
-			MachineCell	// in the machines: one (param: its id), to put on the track
+			MachineCell,	// in the machines: one (param: its id), to put on the track
+			ScaleButton,	// MM, beside the notes: opens the scales
+			ScaleLock,	// keeps the notes in the scale
+			NoteShift,	// moves the selected notes, or the track's: 12 or -12 semitones, or one step up or down (param)
+			FitScale,	// moves those outside the scale to its nearest note
+			ScaleRoot,	// in the scales: the note they start from (param)
+			ScaleCell	// a scale (param)
 		};
 
 		struct Hit
@@ -293,6 +299,38 @@ namespace mdJucePlugin
 		bool hasNotes() const { return m_model == md::MachineModel::Monomachine; }
 		int note(int _track, int _step) const;	// the trig's note, or -1
 		static std::string noteName(int _note);	// as Live names them: 60 is C3
+
+		// A scale for the notes lane, the project's: it marks the scale's rows and, locked, every note placed or
+		// dragged there goes to the nearest one of it. Notes already in the pattern stay until moved.
+		struct Scale
+		{
+			const char* name;
+			uint16_t notes;	// a bit per semitone above the root
+		};
+		static const std::vector<Scale>& scales();	// the first is none
+		int scale() const { return m_scale; }
+		int scaleRoot() const { return m_scaleRoot; }
+		bool scaleLock() const { return m_scale > 0 && m_scaleLock; }
+		void setScale(int _scale);
+		void setScaleRoot(int _root);
+		void toggleScaleLock();
+		std::string scaleText() const;	// "C Minor"
+		bool inScale(int _note) const;	// also without a scale
+		int snapNote(int _note) const;	// the scale's nearest, the lower of two; the note itself without a lock
+		// The selected trigs' notes, or with none selected all of the track's, moved together: by an octave, or by a
+		// semitone, or with the lock by a step of the scale. Nothing moves if one would leave the range.
+		std::vector<md::RamEdit> noteShiftEdits(int _shift);
+		std::vector<md::RamEdit> fitScaleEdits() const;
+		void openScales() { m_scales = hasNotes() && hasView(); m_menu = false; }
+		void closeScales() { m_scales = false; }
+		bool scalesOpen() const { return m_scales; }
+		Rect scalesRect() const;
+		Rect scaleRootRect(int _root) const;
+		Rect scaleCellRect(int _scale) const;
+		Rect scaleButton() const { return {10.0f, notesTop() + 18.0f, 112.0f, 18.0f}; }
+		Rect scaleLockButton() const { return {10.0f, notesTop() + 40.0f, 112.0f, 17.0f}; }
+		Rect noteShiftButton(int _shift) const;
+		Rect fitScaleButton() const { return {10.0f, notesTop() + 105.0f, 112.0f, 18.0f}; }
 
 		// Mutes and solos. Mutes are the machine's own, global and kept by it; solo is the board's, done with them:
 		// while any track is soloed every other one is muted on the machine too, and the mutes set here are kept to
@@ -598,6 +636,9 @@ namespace mdJucePlugin
 		std::optional<std::vector<md::RamEdit>> placeEdits(const std::vector<Placed>& _place,
 			const std::vector<Trig>& _clear, bool _swingStays = false) const;
 		std::vector<Trig> scopeTrigs() const;
+		std::vector<Trig> noteTrigs() const;	// what noteShiftEdits and fitScaleEdits move
+		int nearestInScale(int _note) const;
+		Hit scalesHit(float _x, float _y) const;
 
 		const md::MachineModel m_model;
 		const md::RamBridgeLayout& m_layout;
@@ -646,5 +687,9 @@ namespace mdJucePlugin
 		int m_noteLow = 40;
 		int m_noteSpan = g_noteSpan;
 		bool m_notesScrolled = false;
+		int m_scale = 0;
+		int m_scaleRoot = 0;
+		bool m_scaleLock = false;
+		bool m_scales = false;	// open
 	};
 }

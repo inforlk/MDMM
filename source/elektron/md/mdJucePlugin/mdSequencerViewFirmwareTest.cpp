@@ -867,6 +867,44 @@ namespace
 			require(!trig(machine.readPattern(pattern), track, empty), "a right click on a note did not take it away");
 			std::cout << "  note " << SequencerModel::noteName(n0) << " dragged to "
 				<< SequencerModel::noteName(n0 + 2) << ", added and removed on step " << empty + 1 << '\n';
+
+			// A scale: the one a semitone below the note, major, has it not. Chosen, it changes no note; "Fit to
+			// scale" does, and the buttons move the track's notes. Each is one step to undo.
+			const auto press = [&](const SequencerModel::Rect& _r)
+			{
+				board.click(board.centre(_r));
+				board.settle(4);
+			};
+			const auto root = (n0 + 1) % 12;
+			press(model.scaleButton());
+			require(model.scalesOpen(), "the scales did not open");
+			press(model.scaleRootRect(root));
+			press(model.scaleCellRect(1));
+			board.click(board.point(model.width() - 4.0f, model.height() - 4.0f));
+			board.settle(4);
+			require(!model.scalesOpen() && model.scale() == 1 && model.scaleRoot() == root, "the scale was not chosen");
+			press(model.scaleLockButton());
+			require(model.scaleLock() && noteOf(s0) == n0 + 2, "the lock did not go on, or changed a note");
+			snapshot("_scale");
+			press(model.fitScaleButton());
+			require(noteOf(s0) == n0 + 1 && model.note(track, s0) == n0 + 1, "the note did not go to the scale");
+			press(model.noteShiftButton(12));
+			require(noteOf(s0) == n0 + 13, "the note did not go up an octave");
+			press(model.noteShiftButton(1));
+			require(noteOf(s0) == n0 + 15, "the note did not go up a step of the scale");
+			const auto at = board.centre(model.noteRect(s0));
+			board.drag(at, {at.x, at.y - 1.0f * model.semitone() * ratio});
+			board.settle(4);
+			require(noteOf(s0) == n0 + 15, "a drag left the scale");
+			press(model.undoButton());
+			press(model.undoButton());
+			press(model.undoButton());
+			require(noteOf(s0) == n0 + 2, "undo did not bring the note back");
+			press(model.scaleButton());
+			press(model.scaleCellRect(0));
+			board.click(board.point(model.width() - 4.0f, model.height() - 4.0f));
+			board.settle(4);
+			std::cout << "  scale " << SequencerModel::noteName(root) << " major: fitted, moved and undone\n";
 		}
 
 		// Patterns. A bank's letter shows its sixteen; a click on one shows it and the board stops following the

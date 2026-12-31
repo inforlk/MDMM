@@ -111,6 +111,8 @@ namespace mdJucePlugin
 		void paintColumn(juce::Graphics& _g) const;
 		void paintSlider(juce::Graphics& _g, int _param) const;
 		void paintMachines(juce::Graphics& _g) const;
+		void paintScaleButtons(juce::Graphics& _g) const;
+		void paintScales(juce::Graphics& _g) const;
 		void paintValueBoxes(juce::Graphics& _g) const;
 		uint32_t ground(int _step, uint32_t _even, uint32_t _odd) const;
 		// What a drag passes: marks set as the first one, trigs put or taken away, locks at the pointer's height.
