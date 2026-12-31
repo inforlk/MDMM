@@ -467,7 +467,14 @@ namespace md
 		bool     m_schedInLinkDelivery = false;	// reentrancy guard for cross-DSP catch-up
 		double   m_schedFramesTotal   = 0.0;	// machine-time target, accumulated codec frames
 		uint64_t m_schedUcCyclesDone  = 0;		// UC cycles executed under the scheduler (processUC)
+		uint64_t m_sysexServicedAt    = 0;		// UC cycle a SysEx transfer was last serviced at
 		uint32_t m_ucQuietSteps       = 0;		// instructions left before external input is polled again (processUC)
+
+		// MIDI bytes that may go to the firmware now.
+		bool     hasMidiIngress() const;
+		// The UC cycle at which a SysEx transfer wants service, the end of time without one. Up to there the
+		// shortcuts for an idle machine hold during a transfer as well.
+		uint64_t sysexServiceCycle() const;
 
 		// Host command wait skip. The Monomachine's ColdFire spins on a DSP's command vector register until the
 		// DSP has taken the host command. While that DSP is ahead of the ColdFire in machine time, every poll

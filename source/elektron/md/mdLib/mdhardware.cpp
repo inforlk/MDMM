@@ -1181,10 +1181,7 @@ namespace md
 
 		// Avoid entering MIDI arbitration when every source is idle; a producer
 		// racing this observation is visible at the next instruction boundary.
-		if(!projectRestorePending && (m_midiSysexTransfer.ownsMidiWire()
-			|| m_midiInByteCursor != 0
-			|| !m_midiIn.empty()
-			|| m_realtimeMidiIn.size() != 0))
+		if(!projectRestorePending && hasMidiIngress())
 			pumpMidiIngress();
 
 		// Drive DSP2's HI08 HREQ into the ColdFire external IRQ4 BEFORE stepping the CPU, so the
@@ -1198,19 +1195,18 @@ namespace md
 		const auto deltaCycles = m_uc.exec();
 		m_ucLastInstructionCycles = deltaCycles;
 		++m_ucInstructionCount;
-		if(!projectRestorePending && m_midiSysexTransfer.ownsMidiWire())
-			m_midiSysexTransfer.service(deltaCycles,
-				m_midiInByteCursor == 0
-					&& m_realtimeMidiIn.sizeBefore(
-						m_midiSysexTransfer.realtimeWriteBoundary()) == 0,
-				m_uc);
-
 		m_schedUcCyclesDone += deltaCycles;
+
+		if(!projectRestorePending && m_schedUcCyclesDone >= sysexServiceCycle())
+		{
+			const auto elapsed = static_cast<uint32_t>(m_schedUcCyclesDone - m_sysexServicedAt);
+			m_sysexServicedAt = m_schedUcCyclesDone;
+			m_midiSysexTransfer.service(elapsed, !hasMidiIngress(), m_uc);
+		}
 
 		constexpr uint32_t quietSteps = 15;
 		if(!projectRestorePending && !m_panelIn.hasPending()
-			&& !m_midiSysexTransfer.ownsMidiWire() && m_midiInByteCursor == 0
-			&& m_midiIn.empty() && m_realtimeMidiIn.size() == 0)
+			&& m_schedUcCyclesDone < sysexServiceCycle() && !hasMidiIngress())
 			m_ucQuietSteps = quietSteps;
 	}
 
@@ -1737,7 +1733,7 @@ namespace md
 					&& !m_pendingFlashRestoreActive.load(std::memory_order_acquire)
 					&& !m_schedulerHostPumpDirty.load(std::memory_order_acquire)
 					&& !m_dspMixer.hasDeferredHostRx() && !m_dspProducer.hasDeferredHostRx()
-					&& !m_midiSysexTransfer.ownsMidiWire() && m_midiInByteCursor == 0)
+					&& m_midiInByteCursor == 0)
 				{
 					const double remaining = (subTarget
 						- static_cast<double>(m_schedUcCyclesDone) / ucPerFrame) * ucPerFrame;
@@ -1752,6 +1748,9 @@ namespace md
 								: static_cast<uint32_t>(std::min<uint64_t>(maxCycles,
 									deadline - m_schedUcCyclesDone));
 						}
+						const auto sysexAt = sysexServiceCycle();
+						maxCycles = sysexAt <= m_schedUcCyclesDone ? 0
+							: static_cast<uint32_t>(std::min<uint64_t>(maxCycles, sysexAt - m_schedUcCyclesDone));
 						const auto limit = m_uc.idleSelfBranchInstructions(maxCycles);
 						uint32_t instructions = 0;
 						// Keep external input polling at each omitted instruction
@@ -1762,9 +1761,7 @@ namespace md
 						constexpr uint32_t pollStride = 64;
 						while(instructions < limit)
 						{
-							if(m_panelIn.hasPending() || !m_midiIn.empty()
-								|| m_realtimeMidiIn.size() != 0
-								|| m_midiSysexTransfer.ownsMidiWire())
+							if(m_panelIn.hasPending() || hasMidiIngress())
 								break;
 							instructions = std::min(limit, instructions + pollStride);
 						}
@@ -2122,6 +2119,7 @@ namespace md
 				stop = std::min(stop, m_dspProducer.deferredHostRxReadyCycle());
 			if(!m_scheduledMidi.empty())
 				stop = std::min(stop, m_scheduledMidi.front().cycle);
+			stop = std::min(stop, sysexServiceCycle());
 			if(stop <= m_schedUcCyclesDone)
 				break;
 			const uint64_t budget = stop - m_schedUcCyclesDone;
@@ -2183,8 +2181,7 @@ namespace md
 		if(m_schedUcCyclesDone >= _clampStop
 			|| m_pendingFlashRestoreActive.load(std::memory_order_acquire)
 			|| m_schedulerHostPumpDirty.load(std::memory_order_acquire)
-			|| m_midiSysexTransfer.ownsMidiWire() || m_midiInByteCursor != 0
-			|| m_panelIn.hasPending() || !m_midiIn.empty() || m_realtimeMidiIn.size() != 0)
+			|| m_panelIn.hasPending() || hasMidiIngress())
 			return;
 
 		auto& d = (i == 0) ? m_dspMixer : m_dspProducer;
@@ -2246,6 +2243,7 @@ namespace md
 			before(m_dspProducer.deferredHostRxReadyCycle());
 		if(!m_scheduledMidi.empty())
 			before(m_scheduledMidi.front().cycle);
+		before(sysexServiceCycle());
 		for(const auto deadline : {m_uc.getSim().cyclesUntilNextTimerInterrupt(),
 			m_uc.getSim().cyclesUntilNextUartTransmit()})
 		{
@@ -2668,6 +2666,23 @@ namespace md
 		}
 	}
 
+	bool Hardware::hasMidiIngress() const
+	{
+		if(m_midiInByteCursor != 0)
+			return true;
+		// What arrives during a transfer waits for its end.
+		if(m_midiSysexTransfer.ownsMidiWire())
+			return m_realtimeMidiIn.sizeBefore(m_midiSysexTransfer.realtimeWriteBoundary()) != 0;
+		return !m_midiIn.empty() || m_realtimeMidiIn.size() != 0;
+	}
+
+	uint64_t Hardware::sysexServiceCycle() const
+	{
+		// A byte takes 1280 cycles at the fastest Turbo speed.
+		constexpr uint64_t interval = 128;
+		return m_midiSysexTransfer.ownsMidiWire() ? m_sysexServicedAt + interval : UINT64_MAX;
+	}
+
 	bool Hardware::startMidiSysexTransfer(PreparedMidiSysexTransfer& _transfer)
 	{
 		if(isProjectStateRestorePending() || _transfer.model() != m_model)
@@ -2675,6 +2690,7 @@ namespace md
 		if(!m_midiSysexTransfer.start(
 			_transfer, m_realtimeMidiIn.writePosition()))
 			return false;
+		m_sysexServicedAt = m_schedUcCyclesDone;
 		registerExternalInteraction();
 		return true;
 	}

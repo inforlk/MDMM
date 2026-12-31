@@ -310,10 +310,16 @@ namespace
 		require(drain(hardware,false).empty(), "clock interleaved into an exclusive transfer");
 		std::vector<uint8_t> retired;
 		require(hardware.cancelMidiSysexTransfer(retired), "transfer cancellation failed");
-		Access::instruction(hardware);
-		require(drain(hardware,false)==std::vector<uint8_t>({0xf7}),
+		// A transfer is serviced every few instructions.
+		std::vector<uint8_t> closing;
+		for(unsigned i=0;i<128 && closing.empty();++i) {
+			Access::instruction(hardware);
+			closing=drain(hardware,false);
+		}
+		require(closing==std::vector<uint8_t>({0xf7}),
 			"cancelled SysEx did not close before the queued clock");
-		Access::instruction(hardware); // retire after the end-of-exclusive byte drains
+		for(unsigned i=0;i<128 && hardware.isMidiSysexTransferActive();++i)
+			Access::instruction(hardware); // retire after the end-of-exclusive byte drains
 		Access::pump(hardware,1000);
 		require(drain(hardware,false)==std::vector<uint8_t>({0xf8}),
 			"clock was lost while the transfer owned the wire");
