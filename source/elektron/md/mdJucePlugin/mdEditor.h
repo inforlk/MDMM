@@ -124,6 +124,7 @@ namespace mdJucePlugin
 		// The Machinedrum's samples. Not on the Monomachine.
 		bool isSamplesViewOpen() const;
 		void setSamplesViewOpen(bool _open);
+		void updateBoardButtons();	// MIXER and SAMPLES on the panel
 
 		bool isUserSysexTransferActive() const;
 		bool canCancelUserSysexTransfer() const;

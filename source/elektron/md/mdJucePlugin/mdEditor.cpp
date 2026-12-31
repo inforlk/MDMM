@@ -523,6 +523,7 @@ namespace mdJucePlugin
 		getProcessor().getConfig().setValue("sequencerViewOpen", _open);
 		if(m_sequencerView && (!_open || isSequencerViewAvailable()))
 			m_sequencerView->setOpen(_open);
+		updateBoardButtons();
 	}
 
 	bool Editor::isMixerViewOpen() const
@@ -540,6 +541,7 @@ namespace mdJucePlugin
 		getProcessor().getConfig().setValue("mixerViewOpen", _open);
 		if(m_mixerView && (!_open || isSequencerViewAvailable()))
 			m_mixerView->setOpen(_open);
+		updateBoardButtons();
 	}
 
 	bool Editor::isSamplesViewOpen() const
@@ -558,6 +560,16 @@ namespace mdJucePlugin
 		}
 		if(!_open || isSequencerViewAvailable())
 			m_samplesView->setOpen(_open);
+		updateBoardButtons();
+	}
+
+	void Editor::updateBoardButtons()
+	{
+		const auto show = !isMixerViewOpen() && !isSequencerViewOpen() && !isSamplesViewOpen() && isSequencerViewAvailable();
+		if(m_mixerView)
+			m_mixerView->showButton(show);
+		if(m_samplesView)
+			m_samplesView->showButton(show);
 	}
 
 	void Editor::showView(const SequencerModel::ViewTab _view)
@@ -3527,14 +3539,10 @@ namespace mdJucePlugin
 			}
 			m_sequencerView->tick(bridge, nowMilliseconds);
 			m_mixerView->tick(bridge, nowMilliseconds);
-			const auto showButtons = !isMixerViewOpen() && !m_sequencerView->isOpen() && !isSamplesViewOpen() && bridge
-				&& bridge->isAvailable();
-			m_mixerView->showButton(showButtons);
 			if(m_samplesView)
-			{
 				m_samplesView->tick(nowMilliseconds);
-				m_samplesView->showButton(showButtons);
-			}
+			// The PATTERN button follows its own view; these two go with it at once when a view opens or closes.
+			updateBoardButtons();
 		}
 		if(m_lcdInteractionInputChanged)
 			updateLcdInteractionState();
