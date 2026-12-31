@@ -112,6 +112,10 @@ namespace synthLib
 		// new one, and forgetting it there fails silently.
 		void setMidiClockEnabled(bool _enabled);
 
+		// Whether the device gets start, stop and song position from the host's transport, next to the clock. Any thread
+		void setMidiTransportEnabled(const bool _enabled) { m_midiClock.setTransportEnabled(_enabled); }
+		bool isMidiTransportEnabled() const { return m_midiClock.isTransportEnabled(); }
+
 		// A device whose firmware retunes its clock is noticed on the audio thread, but
 		// switching the resampler over allocates and builds filter tables, so the work is
 		// left to whoever drives the message thread. Until then the old rate keeps being

@@ -247,6 +247,7 @@ namespace mdJucePlugin
 
 	void PluginEditorState::createMenu(juceRmlUi::Menu& _menu)
 	{
+		_menu.setItemsPerColumn(18);	// all of it in one column
 		if(auto* const editor = dynamic_cast<Editor*>(getEditor()))
 		{
 			_menu.addEntry("Pattern", editor->isSequencerViewAvailable(), editor->isSequencerViewOpen(),
@@ -280,6 +281,9 @@ namespace mdJucePlugin
 		_menu.addSubMenu("Tempo sync", std::move(tempo));
 		if(!processor.isStandalone())
 		{
+			const auto starts = processor.startsWithHost();
+			_menu.addEntry("Start with DAW", true, starts, [&processor, starts] { processor.setStartsWithHost(!starts); });
+
 			const auto wanted = processor.wantsTrackOutputs();
 			juceRmlUi::Menu tracks;
 			tracks.addEntry("Off", true, !wanted, [&processor] { processor.setWantsTrackOutputs(false); });

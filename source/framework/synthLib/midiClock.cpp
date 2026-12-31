@@ -12,6 +12,13 @@ namespace synthLib
 	void MidiClock::process(const double _bpm, const double _ppqPos, const bool _isPlaying,
 		const size_t _sampleCount, const bool _ppqKnown)
 	{
+		if(const auto wanted = isTransportEnabled(); wanted != m_transport)
+		{
+			// Under a playing host this stops a device that runs with it, or makes it join in at the host's position below
+			if(m_isPlaying)
+				stop();
+			m_transport = wanted;
+		}
 		// Hosts may omit BPM when stopping. Transport edges must still reach the
 		// instrument; stopped transport intentionally does not generate clocks.
 		if(!_isPlaying)
@@ -60,6 +67,8 @@ namespace synthLib
 	{
 		m_nextClockTick = static_cast<int64_t>(std::ceil(_ppqPos * ClockTicksPerQuarter - 1e-9));
 		m_isPlaying = true;
+		if(!m_transport)
+			return;
 		if(_ppqPos <= 0)
 			m_plugin.insertMidiEvent({MidiEventSource::Internal, M_START});
 		else
@@ -76,6 +85,7 @@ namespace synthLib
 	void MidiClock::stop()
 	{
 		m_isPlaying = false;
-		m_plugin.insertMidiEvent({MidiEventSource::Internal, M_STOP});
+		if(m_transport)
+			m_plugin.insertMidiEvent({MidiEventSource::Internal, M_STOP});
 	}
 }

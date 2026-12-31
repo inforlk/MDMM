@@ -145,6 +145,30 @@ namespace
 			"loop to zero did not restart on the downbeat");
 	}
 
+	void transportDisabled()
+	{
+		Fixture f(48000);
+		f.plugin.setMidiTransportEnabled(false);
+		f.block(128, 120, 0);
+		f.block(128, 120, 8.0);
+		f.block(128, 120, 8.0, false);
+		require(f.device.events.size() == 2 && f.device.events[0].status == M_TIMINGCLOCK
+			&& f.device.events[1].status == M_TIMINGCLOCK, "disabled transport reached the device or took the clock away");
+		f.device.events.clear();
+		f.block(128, 120, 8.0);
+		f.plugin.setMidiTransportEnabled(true);
+		f.block(128, 120, 8.0 + 128.0 / 24000);
+		require(f.device.events.size() == 3 && f.device.events[0].status == M_TIMINGCLOCK
+			&& f.device.events[1].status == M_SONGPOSITION && f.device.events[2].status == M_CONTINUE,
+			"transport enabled under a playing host did not join in");
+		f.device.events.clear();
+		f.plugin.setMidiTransportEnabled(false);
+		f.block(128, 120, 8.0 + 256.0 / 24000);
+		f.block(128, 120, 8.0 + 384.0 / 24000, false);
+		require(f.device.events.size() == 1 && f.device.events[0].status == M_STOP,
+			"transport disabled under a playing host did not stop the device once");
+	}
+
 	void missingPositionAndFractionalStart()
 	{
 		Fixture f(48000);
@@ -176,6 +200,7 @@ int main()
 	auto run = [&](auto fn) { try { fn(); } catch(const std::exception& e) { std::cerr << e.what() << '\n'; failed = true; } };
 	run(startStop);
 	run(seekAndTempo);
+	run(transportDisabled);
 	run(missingPositionAndFractionalStart);
 	for(float rate : {44100.0f, 48000.0f, 96000.0f})
 		for(bool variable : {false, true})

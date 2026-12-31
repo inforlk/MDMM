@@ -8,6 +8,7 @@
 #include "juce_audio_utils/juce_audio_utils.h"
 #include "synthLib/romLoader.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -32,12 +33,13 @@ namespace
 			PositionInfo info;
 			info.setBpm(bpm);
 			info.setPpqPosition(ppq);
-			info.setIsPlaying(true);
+			info.setIsPlaying(playing);
 			return info;
 		}
 
 		double bpm = 180.0;
 		double ppq = 0.0;
+		bool playing = true;
 	};
 
 	struct Instance
@@ -73,7 +75,8 @@ namespace
 				}
 				audioProcessor.processBlock(audio, midi);
 				midi.clear();
-				playHead.ppq += playHead.bpm / 60.0 * g_blockSize / 48000.0;
+				if(playHead.playing)
+					playHead.ppq += playHead.bpm / 60.0 * g_blockSize / 48000.0;
 			}
 		}
 
@@ -129,6 +132,71 @@ namespace
 		double midiClockBpm = 0.0;
 		double clockPosition = 0.0;
 	};
+
+	// The menu's choice whether the host's play starts the machine
+	void verifyHostStart(const md::MachineModel _model, const juce::File& _home, const std::string& _name)
+	{
+		// The factory settings of the Monomachine do not follow a MIDI start
+		const bool follows = _model == md::MachineModel::Machinedrum;
+		Instance machine(_model, _home);
+		auto& processor = machine.processor;
+		machine.playHead.playing = false;
+		machine.process(20.0);
+		require(processor.startsWithHost(), _name + "a new instance does not start with the host");
+		const auto expect = [&](const bool _runs, const std::string& _what)
+		{
+			const auto bpm = machine.playedBpm();
+			std::cout << "  " << _name << _what << ": " << (bpm > 0.0 ? "runs\n" : "stands still\n");
+			require((bpm > 0.0) == _runs, _name + _what);
+		};
+		const auto host = [&](const bool _plays)
+		{
+			machine.playHead.playing = _plays;
+			machine.playHead.ppq = 0.0;
+			machine.process(0.5);
+		};
+		processor.setStartsWithHost(false);
+		host(true);
+		expect(false, "host plays, start off");
+		float peak = 0.0f;
+		for(int i = 0; i < 40; ++i)
+		{
+			machine.process(0.05);
+			peak = std::max(peak, machine.audio.getMagnitude(0, g_blockSize));
+		}
+		require(peak < 0.001f, _name + "the machine is not silent with start off");
+		machine.midi.addEvent(juce::MidiMessage::noteOn(1, 36, uint8_t{100}), 0);	// first MD track; any key of the MM
+		for(int i = 0; i < 100; ++i)
+		{
+			machine.process(0.003);
+			peak = std::max(peak, machine.audio.getMagnitude(0, g_blockSize));
+		}
+		machine.midi.addEvent(juce::MidiMessage::noteOff(1, 36), 0);
+		std::cout << "  " << _name << "note while the pattern stands still: peak " << peak << '\n';
+		require(peak > 0.01f, _name + "a note from the host is not heard with start off");
+		expect(false, "after the note, start off");
+		processor.setStartsWithHost(true);
+		machine.process(0.5);
+		expect(follows, "start on while the host plays");
+		processor.setStartsWithHost(false);
+		machine.process(0.5);
+		expect(false, "start off again while the host plays");
+		machine.play();
+		expect(true, "own PLAY key, start off");
+		host(false);
+		expect(true, "host stops, start off");
+		require(processor.setTempoExternal(true), _name + "could not select external");
+		host(true);
+		const auto bpm = machine.playedBpm();
+		std::cout << "  " << _name << "external tempo, host at 180, start off: " << bpm << " bpm\n";
+		require(std::fabs(bpm - 180.0) < 8.0, _name + "the tempo does not follow the host with start off");
+
+		juce::MemoryBlock state;
+		machine.audioProcessor.getStateInformation(state);
+		processor.setStartsWithHost(true);
+		machine.audioProcessor.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+		require(!processor.startsWithHost(), _name + "the project did not keep whether to start with the host");
+	}
 
 	void verify(const md::MachineModel _model)
 	{
@@ -212,6 +280,7 @@ namespace
 		const auto bpm = app.playedBpm();
 		std::cout << "  " << name << "external, MIDI clock at 150: " << bpm << " bpm\n";
 		require(std::fabs(bpm - 150.0) < 8.0, name + "a MIDI clock did not set the tempo");
+		verifyHostStart(_model, home, name);
 		std::cout << "mdTempoSyncTest: " << name << "PASS\n";
 	}
 

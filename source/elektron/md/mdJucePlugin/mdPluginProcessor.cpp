@@ -204,6 +204,10 @@ namespace mdJucePlugin
 			baseLib::ChunkWriter chunk(_stream, "RAMF", 1);
 			_stream.write(static_cast<uint8_t>(getRamRecordingMode()));
 		}
+		{
+			baseLib::ChunkWriter chunk(_stream, "HOST", 1);
+			_stream.write(static_cast<uint8_t>(startsWithHost()));
+		}
 		if(m_panelMidi)
 		{
 			const auto text = m_panelMidi->getProjectState();
@@ -234,6 +238,12 @@ namespace mdJucePlugin
 			std::vector<uint8_t> text;
 			_stream.read(text);
 			restoreBoardTracks(std::string(text.begin(), text.end()));
+		});
+		// Projects of older versions always started with the host.
+		setStartsWithHost(true);
+		_reader.add("HOST", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
+		{
+			setStartsWithHost(_stream.read<uint8_t>() != 0);
 		});
 		_reader.add("AUTO", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
 		{
@@ -1710,6 +1720,10 @@ namespace mdJucePlugin
 		{
 			baseLib::ChunkWriter chunk(chunks, "RAMF", 1);
 			chunks.write(static_cast<uint8_t>(getRamRecordingMode()));
+		}
+		{
+			baseLib::ChunkWriter chunk(chunks, "HOST", 1);
+			chunks.write(static_cast<uint8_t>(startsWithHost()));
 		}
 		std::vector<uint8_t> customData;
 		chunks.toVector(customData);

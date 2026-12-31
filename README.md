@@ -72,6 +72,7 @@ works on both machines, except where it says otherwise.
 | Pattern editor sliders | They move sideways or up and down, with Ctrl for precise movement. |
 | MIDI channel check | If the machine's own MIDI channel is off, mute, solo and the sound sliders of the pattern editor and the mixer offer to turn it on. |
 | Tempo sync | Choose Internal or External (DAW) in the right-click menu. |
+| Start with DAW | Choose in the right-click menu whether the DAW's Play also starts the machine's pattern. |
 | Machinedrum LFO window | It takes the mouse on every track. |
 | Saving without a gap | The sound no longer stops while the DAW saves the project. |
 | Smaller CPU peaks | Shorter pauses on the first notes, and the machine's start is spread over several audio blocks. |
@@ -157,6 +158,9 @@ solo again. It changes the base channel in the machine's current global settings
 
 **Tempo sync.** In **Tempo sync**, **External (DAW)** makes the machine follow your DAW's tempo
 while it plays. Back on **Internal**, it stays at the DAW's last tempo.
+
+**Start with DAW.** With the tick, the DAW's Play also starts the machine's pattern. Click it to take the tick away
+and play the machine only with your MIDI clips. The project keeps the choice.
 
 ## CPU use
 

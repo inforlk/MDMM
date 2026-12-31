@@ -123,6 +123,11 @@ namespace mdJucePlugin
 		std::optional<bool> isTempoExternal();
 		bool setTempoExternal(bool _external);
 
+		// Whether the machine starts and stops with the host. Without it the host can play notes on it while its own
+		// pattern stays silent. Part of the project, on by default.
+		bool startsWithHost() { return getPlugin().isMidiTransportEnabled(); }
+		void setStartsWithHost(const bool _starts) { getPlugin().setMidiTransportEnabled(_starts); }
+
 		// The machine's MIDI BASE CHANNEL, also in its global settings. With it off the machine takes no notes and no
 		// CCs, so neither automation nor the pattern board's mutes and sound controls reach it. False while the
 		// machine cannot tell.
