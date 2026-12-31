@@ -1670,6 +1670,11 @@ namespace mdJucePlugin
 		return file;
 	}
 
+	juce::File AudioPluginAudioProcessor::getStartupMemoryNamesFile(const juce::String& _name) const
+	{
+		return m_startupMemoryFolder.getChildFile(_name + ".names");
+	}
+
 	juce::StringArray AudioPluginAudioProcessor::getStartupMemories() const
 	{
 		juce::StringArray names;
@@ -1737,7 +1742,8 @@ namespace mdJucePlugin
 			file.c_str(), error.c_str());
 	}
 
-	bool AudioPluginAudioProcessor::saveStartupMemory(const juce::String& _name, juce::String& _error)
+	bool AudioPluginAudioProcessor::saveStartupMemory(const juce::String& _name, juce::String& _error,
+		const bool _select)
 	{
 		_error.clear();
 		if(!supportsStartupMemory())
@@ -1772,7 +1778,14 @@ namespace mdJucePlugin
 			_error = "Could not write " + file.getFullPathName();
 			return false;
 		}
-		return isStandalone() || selectStartupMemory(_name, _error);
+		const auto namesFile = getStartupMemoryNamesFile(_name);
+		const auto sampleNames = getSampleNames();
+		if(sampleNames.empty() ? !namesFile.deleteFile() : !namesFile.replaceWithText(sampleNames))
+		{
+			_error = "Could not write " + namesFile.getFullPathName();
+			return false;
+		}
+		return !_select || isStandalone() || selectStartupMemory(_name, _error);
 	}
 
 	bool AudioPluginAudioProcessor::loadStartupMemory(const juce::String& _name, juce::String& _error)
@@ -1818,6 +1831,11 @@ namespace mdJucePlugin
 			baseLib::ChunkWriter chunk(chunks, "HOST", 1);
 			chunks.write(static_cast<uint8_t>(startsWithHost()));
 		}
+		if(const auto names = getStartupMemoryNamesFile(_name).loadFileAsString().toStdString(); !names.empty())
+		{
+			baseLib::ChunkWriter chunk(chunks, "SMPL", 1);
+			chunks.write(std::vector<uint8_t>(names.begin(), names.end()));
+		}
 		std::vector<uint8_t> customData;
 		chunks.toVector(customData);
 		{
@@ -1840,6 +1858,7 @@ namespace mdJucePlugin
 			_error = "Could not delete " + file.getFullPathName();
 			return false;
 		}
+		getStartupMemoryNamesFile(_name).deleteFile();
 		return !selected || selectStartupMemory({}, _error);
 	}
 

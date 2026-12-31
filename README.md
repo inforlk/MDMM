@@ -59,11 +59,12 @@ works on both machines, except where it says otherwise.
 | Pattern editor | Trigs, notes, locks, accent, slide, swing and the kit of every track in one view. |
 | Light and dark panels | Two drawn panels for each machine, with menus and settings to match. |
 | Mixer | Level, pan, delay, reverb (Machinedrum), mute and solo of every track in one view, with a level meter for each track and for the main outputs. It has its own button on the panel. |
-| Track outputs | A stereo output for each track, next to the original outputs. Off by default. |
+| Track Outputs | A stereo output for each track, next to the original outputs. Off by default. |
 | Knob values | The name and value of a knob while you turn it. |
 | Start from the OS file | Works with the `.syx` of the OS where there is no 8 MB dump. |
 | Startup memory | New plug-in instances can start with your own kits, patterns, songs and globals instead of the factory memory. Also in the standalone app. |
 | Kit library | Save kits under a name and load them in any project. |
+| Kits, Patterns & Songs | Save everything the machine holds under a name and bring it back in any project. |
 | Patterns as MIDI | Drag the current pattern out of the plug-in as a MIDI file. |
 | Automatable knobs | Turn a knob on the panel and your DAW sees it move, under its real name, such as "BD Decay". |
 | More on the display | Move the level and the tempo with the mouse. Double-click a control for its default value. |
@@ -71,9 +72,9 @@ works on both machines, except where it says otherwise.
 | Computer keys | The arrows, Enter and Escape work the panel. Hold an arrow to keep moving, as with the mouse. |
 | Pattern editor sliders | They move sideways or up and down, with Ctrl for precise movement. |
 | MIDI channel check | If the machine's own MIDI channel is off, mute, solo and the sound sliders of the pattern editor and the mixer offer to turn it on. |
-| Tempo sync | Choose Internal or External (DAW) in the right-click menu. |
+| Tempo Sync | Choose Internal or External (DAW) in the right-click menu. |
 | Samples (Machinedrum) | Drop WAV, AIFF or FLAC files on the machine's 48 ROM slots, name them, listen and send them. |
-| Start with DAW | Choose in the right-click menu whether the DAW's Play also starts the machine's pattern. |
+| Start With DAW | Choose in the right-click menu whether the DAW's Play also starts the machine's pattern. |
 | Machinedrum LFO window | It takes the mouse on every track. |
 | Saving without a gap | The sound no longer stops while the DAW saves the project. |
 | Smaller CPU peaks | Shorter pauses on the first notes, and the machine's start is spread over several audio blocks. |
@@ -123,19 +124,23 @@ The other options are in the menu: right-click an empty part of the panel to ope
 
 **Dark or light panel.** Choose it in **Panel**.
 
-**Track outputs.** In **Track outputs**, choose **One stereo output per track** and load the plug-in again. Each
+**Track outputs.** In **Track Outputs**, choose **One Stereo Output Per Track** and load the plug-in again. Each
 track comes out after its effects, level and pan, as well as in the original outputs. Leave the setting on
 to open projects that use these outputs. With all of them on, the plug-in uses more CPU.
 
-**Startup memory.** In **New instances start with**, choose **Save this machine's memory as...**
+**Startup memory.** In **New Instances Start With**, choose **Save This Machine's Memory As...**
 to save the memory of this instance under a name. New instances start with the memory you select
-there, or with **Factory memory**, which is the default. Projects saved in your DAW are not
+there, or with **Factory Memory**, which is the default. Projects saved in your DAW are not
 affected: they always load their own memory.
 
-**Kit library.** In **Kits**, choose **Save this kit as...**. Saved kits appear in the same menu.
-Loading one replaces the current kit slot, and **Undo the last kit load** brings the old one back.
+**Kit library.** In **Kits**, choose **Save This Kit As...**. Saved kits appear in the same menu.
+Loading one replaces the current kit slot, and **Undo Last Kit Load** brings the old one back.
 Kits do not carry samples or DigiPRO user waves. This needs Machinedrum OS 1.63 or Monomachine
 OS 1.32b.
+
+**Kits, patterns and songs.** In **Kits, Patterns & Songs**, choose **Save All As...** to save everything the machine
+holds under a name: kits, patterns, songs, settings and samples. Click a name to bring it back, in any project. It
+replaces what is in the machine, so the plug-in asks first.
 
 **Patterns as MIDI.** Open the **Pattern** view and drag the **MIDI** button to your DAW or to a
 folder. It exports the tracks that are not muted, or only the selected trigs. Parameter locks and
@@ -159,14 +164,14 @@ Computer Keyboard**.
 it is off, the plug-in asks whether to turn it on. Answer **Yes**, wait a few seconds and click mute or
 solo again. It changes the base channel in the machine's current global settings, and nothing else.
 
-**Tempo sync.** In **Tempo sync**, **External (DAW)** makes the machine follow your DAW's tempo
+**Tempo sync.** In **Tempo Sync**, **External (DAW)** makes the machine follow your DAW's tempo
 while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 
 **Samples** (Machinedrum). Press SAMPLES on the panel, drop files on a slot or click the box to choose them, and press
 **Send to machine**. They become mono, 16 bit and at most 44.1 kHz. Then put that ROM machine on a track. The samples stay
 in the DAW's project.
 
-**Start with DAW.** With the tick, the DAW's Play also starts the machine's pattern. Click it to take the tick away
+**Start With DAW.** With the tick, the DAW's Play also starts the machine's pattern. Click it to take the tick away
 and play the machine only with your MIDI clips. The project keeps the choice.
 
 ## CPU use

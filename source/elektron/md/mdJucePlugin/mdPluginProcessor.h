@@ -87,7 +87,8 @@ namespace mdJucePlugin
 		juce::StringArray getStartupMemories() const;
 		juce::String getSelectedStartupMemory() const;	// empty: factory memory
 		bool selectStartupMemory(const juce::String& _name, juce::String& _error);
-		bool saveStartupMemory(const juce::String& _name, juce::String& _error);	// and select it in the plug-in
+		// _select: new plug-in instances start with it from now on.
+		bool saveStartupMemory(const juce::String& _name, juce::String& _error, bool _select = true);
 		bool deleteStartupMemory(const juce::String& _name, juce::String& _error);
 
 		// A library of kits kept as files, shared by all projects. Loading one replaces the machine's current kit,
@@ -115,6 +116,8 @@ namespace mdJucePlugin
 		int getMachineTempo();
 		// The machine id on each track. False while the machine starts or is busy, or for an OS without known addresses.
 		bool readTrackMachines(std::array<uint16_t, 16>& _machines);
+		std::string getSampleNames() const;	// a line for each: slot, words, name
+		void setSampleNames(const std::string& _text);
 		juce::String getCurrentKitName();
 		bool saveKit(const juce::String& _name, juce::String& _error);
 		bool loadKit(const juce::String& _name, juce::String& _error);
@@ -204,6 +207,8 @@ namespace mdJucePlugin
 	private:
 		void applyStartupMemory(md::Device& _device) const;
 		juce::File getStartupMemoryFile(const juce::String& _name) const;
+		// The names of the memory's samples, which the machine itself does not keep, are in a file next to it.
+		juce::File getStartupMemoryNamesFile(const juce::String& _name) const;
 		// Calls _func(bridge, memory) under the device lock. False if the machine is not ready for it.
 		template<typename F> bool withPatchMemory(const F& _func);
 		static BusesProperties createBusesProperties(md::MachineModel _model, bool _trackOutputs);
@@ -277,8 +282,6 @@ namespace mdJucePlugin
 			uint32_t words = 0;
 			std::string name;
 		};
-		std::string getSampleNames() const;	// a line for each: slot, words, name
-		void setSampleNames(const std::string& _text);
 		mutable std::mutex m_sampleNamesMutex;
 		std::map<int, SampleLabel> m_sampleNames;
 		SamplePreview m_samplePreview;

@@ -66,10 +66,10 @@ namespace mdJucePlugin
 	void PluginEditorState::addStartupMemoryMenu(juceRmlUi::Menu& _menu)
 	{
 		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
-		if(!processor.supportsStartupMemory())
+		// The standalone app resumes where it was closed.
+		if(!processor.supportsStartupMemory() || processor.isStandalone())
 			return;
 
-		const auto standalone = processor.isStandalone();
 		const auto selected = processor.getSelectedStartupMemory();
 		const auto names = processor.getStartupMemories();
 		juceRmlUi::Menu startup;
@@ -81,39 +81,50 @@ namespace mdJucePlugin
 					{ return processor.selectStartupMemory(_n, _e); }, _name);
 			});
 		};
-		if(standalone)
-		{
-			for(const auto& name : names)
-				startup.addEntry("Load " + name.toStdString(), [this, name] { confirmMemoryLoad(name); });
-		}
-		else
-		{
-			addSelection("Factory memory", {});
-			for(const auto& name : names)
-				addSelection(name, name);
-		}
-		if(!standalone || !names.isEmpty())
-			startup.addSeparator();
-		startup.addEntry("Save this machine's memory as...", [this, &processor, selected]
+		addSelection("Factory Memory", {});
+		for(const auto& name : names)
+			addSelection(name, name);
+		startup.addSeparator();
+		startup.addEntry("Save This Machine's Memory As...", [this, &processor, selected]
 		{
 			chooseName("Name this memory", processor.getStartupMemoryFolder(), ".state",
 				selected.isEmpty() ? juce::String("My memory") : selected,
 				[&processor](const juce::String& _n, juce::String& _e) { return processor.saveStartupMemory(_n, _e); });
 		});
+		_menu.addSubMenu("New Instances Start With", std::move(startup));
+	}
+
+	void PluginEditorState::addMemoryMenu(juceRmlUi::Menu& _menu)
+	{
+		auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
+		if(!processor.supportsStartupMemory())
+			return;
+
+		const auto names = processor.getStartupMemories();
+		juceRmlUi::Menu memories;
+		memories.addEntry("Save All As...", [this, &processor]
+		{
+			chooseName("Name these kits, patterns and songs", processor.getStartupMemoryFolder(), ".state", "My Songs",
+				[&processor](const juce::String& _n, juce::String& _e)
+					{ return processor.saveStartupMemory(_n, _e, false); });
+		});
 		if(!names.isEmpty())
 		{
+			memories.addSeparator();
 			juceRmlUi::Menu remove;
 			for(const auto& name : names)
 			{
+				memories.addEntry(name.toStdString(), [this, name] { confirmMemoryLoad(name); });
 				remove.addEntry(name.toStdString(), [this, &processor, name]
 				{
 					confirmRemoval("saved memory", name, [&processor](const juce::String& _n, juce::String& _e)
 						{ return processor.deleteStartupMemory(_n, _e); });
 				});
 			}
-			startup.addSubMenu("Delete", std::move(remove));
+			memories.addSeparator();
+			memories.addSubMenu("Delete", std::move(remove));
 		}
-		_menu.addSubMenu(standalone ? "Saved memories" : "New instances start with", std::move(startup));
+		_menu.addSubMenu("Kits, Patterns & Songs", std::move(memories));
 	}
 
 	void PluginEditorState::addKitMenu(juceRmlUi::Menu& _menu)
@@ -122,14 +133,14 @@ namespace mdJucePlugin
 		const auto ready = processor.isKitLibraryReady();
 		const auto names = processor.getKits();
 		juceRmlUi::Menu kits;
-		kits.addEntry("Save this kit as...", ready, false, [this, &processor]
+		kits.addEntry("Save This Kit As...", ready, false, [this, &processor]
 		{
 			const auto current = processor.getCurrentKitName();
 			chooseName("Name this kit", processor.getKitFolder(), ".kit",
 				current.isEmpty() ? juce::String("My kit") : current,
 				[&processor](const juce::String& _n, juce::String& _e) { return processor.saveKit(_n, _e); });
 		});
-		kits.addEntry("Undo the last kit load", ready && processor.canUndoKitLoad(), false, [this, &processor]
+		kits.addEntry("Undo Last Kit Load", ready && processor.canUndoKitLoad(), false, [this, &processor]
 		{
 			run([&processor](const juce::String&, juce::String& _e) { return processor.undoKitLoad(_e); }, {});
 		});
@@ -259,6 +270,7 @@ namespace mdJucePlugin
 					[editor] { editor->setSamplesViewOpen(!editor->isSamplesViewOpen()); });
 		}
 		addKitMenu(_menu);
+		addMemoryMenu(_menu);
 		_menu.addSeparator();
 		addMachineMenus(_menu);
 		_menu.addSeparator();
@@ -277,44 +289,44 @@ namespace mdJucePlugin
 		if(!processor.isStandalone())
 		{
 			const auto starts = processor.startsWithHost();
-			_menu.addEntry("Start with DAW", true, starts, [&processor, starts] { processor.setStartsWithHost(!starts); });
+			_menu.addEntry("Start With DAW", true, starts, [&processor, starts] { processor.setStartsWithHost(!starts); });
 		}
 		const auto external = processor.isTempoExternal();
 		juceRmlUi::Menu tempo;
 		tempo.addEntry("Internal", external.has_value(), external == false,
 			[&processor] { processor.setTempoExternal(false); });
-		tempo.addEntry(processor.isStandalone() ? "External (MIDI clock)" : "External (DAW)",
+		tempo.addEntry(processor.isStandalone() ? "External (MIDI Clock)" : "External (DAW)",
 			external.has_value(), external == true,
 			[&processor] { processor.setTempoExternal(true); });
-		_menu.addSubMenu("Tempo sync", std::move(tempo));
+		_menu.addSubMenu("Tempo Sync", std::move(tempo));
 		if(!processor.isStandalone())
 		{
 			const auto wanted = processor.wantsTrackOutputs();
 			juceRmlUi::Menu tracks;
 			tracks.addEntry("Off", true, !wanted, [&processor] { processor.setWantsTrackOutputs(false); });
-			tracks.addEntry("One stereo output per track", true, wanted,
+			tracks.addEntry("One Stereo Output Per Track", true, wanted,
 				[&processor] { processor.setWantsTrackOutputs(true); });
 			tracks.addSeparator();
-			tracks.addEntry(wanted == processor.hasTrackOutputs() ? "For plug-ins loaded from now on"
-				: "Load the plug-in again to use this setting", false, false, {});
-			_menu.addSubMenu("Track outputs", std::move(tracks));
+			tracks.addEntry(wanted == processor.hasTrackOutputs() ? "For Plug-ins Loaded From Now On"
+				: "Load The Plug-in Again To Use This Setting", false, false, {});
+			_menu.addSubMenu("Track Outputs", std::move(tracks));
 		}
 		if(processor.getModel() == md::MachineModel::Machinedrum)
 		{
 			const bool available = processor.isRamRecordingModeAvailable();
 			const auto mode = processor.getRamRecordingMode();
 			juceRmlUi::Menu ramRecording;
-			ramRecording.addEntry("Complete tails (recommended)", available,
+			ramRecording.addEntry("Complete Tails (Recommended)", available,
 				mode == md::RamRecordingMode::CompleteTail, [&processor]
 				{
 					processor.setRamRecordingMode(md::RamRecordingMode::CompleteTail);
 				});
-			ramRecording.addEntry("Original finalization", available,
+			ramRecording.addEntry("Original Finalization", available,
 				mode == md::RamRecordingMode::Original, [&processor]
 				{
 					processor.setRamRecordingMode(md::RamRecordingMode::Original);
 				});
-			_menu.addSubMenu("RAM recording", std::move(ramRecording));
+			_menu.addSubMenu("RAM Recording", std::move(ramRecording));
 		}
 		addStartupMemoryMenu(_menu);
 	}
@@ -324,12 +336,12 @@ namespace mdJucePlugin
 		const auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
 		juceRmlUi::Menu diagnostics;
 		diagnostics.addEntry(processor.performanceDiagnosticsActive()
-			? "Stop performance capture" : "Start performance capture", [this]
+			? "Stop Performance Capture" : "Start Performance Capture", [this]
 			{
 				auto& processor = static_cast<AudioPluginAudioProcessor&>(m_processor);
 				processor.setPerformanceDiagnosticsEnabled(!processor.performanceDiagnosticsActive());
 			});
-		diagnostics.addEntry("Open logs folder", [folder = processor.performanceDiagnosticsFolder()]
+		diagnostics.addEntry("Open Logs Folder", [folder = processor.performanceDiagnosticsFolder()]
 			{
 				// Open Finder/Explorer after the Rml menu has closed.
 				juce::MessageManager::callAsync([folder]
@@ -339,7 +351,7 @@ namespace mdJucePlugin
 			});
 		diagnostics.addSeparator();
 		diagnostics.addEntry(processor.performanceDiagnosticsStatus(), false, false, {});
-		_menu.addSubMenu("Performance diagnostics", std::move(diagnostics));
+		_menu.addSubMenu("Performance Diagnostics", std::move(diagnostics));
 	}
 
 	void PluginEditorState::addSysexMenu(juceRmlUi::Menu& _menu)
@@ -351,7 +363,7 @@ namespace mdJucePlugin
 		juceRmlUi::Menu sysex;
 		const bool active = editor->isUserSysexTransferActive();
 		if(editor->canResumeUserSysexTransfer())
-			sysex.addEntry("Resume SysEx Transfer - machine is ready", true, false,
+			sysex.addEntry("Resume SysEx Transfer - Machine Is Ready", true, false,
 				[editor] { editor->resumeUserSysexTransfer(); });
 		const bool cancellable = editor->canCancelUserSysexTransfer();
 		const bool recording = editor->isSysexRecording();
@@ -385,9 +397,9 @@ namespace mdJucePlugin
 				});
 			});
 		};
-		addExport("Save Current Kit to SysEx File...", md::SysexDumpScope::CurrentKit);
-		addExport("Save Current Pattern to SysEx File...", md::SysexDumpScope::CurrentPattern);
-		addExport("Save All Kits, Patterns, Songs and Globals...", md::SysexDumpScope::AllUserData);
+		addExport("Save Current Kit To SysEx File...", md::SysexDumpScope::CurrentKit);
+		addExport("Save Current Pattern To SysEx File...", md::SysexDumpScope::CurrentPattern);
+		addExport("Save All Kits, Patterns, Songs And Globals...", md::SysexDumpScope::AllUserData);
 		sysex.addEntry(editor->getSysexRecordingMenuText(),
 			recording || !active, false, [editor, recording, exporting]
 			{
@@ -404,7 +416,7 @@ namespace mdJucePlugin
 						editor->startSysexRecording();
 				});
 			});
-		_menu.addSubMenu(editor->canResumeUserSysexTransfer() ? "SysEx (machine is ready)"
-			: active ? "SysEx (sending)" : recording ? "SysEx (recording)" : "SysEx", std::move(sysex));
+		_menu.addSubMenu(editor->canResumeUserSysexTransfer() ? "SysEx (Machine Is Ready)"
+			: active ? "SysEx (Sending)" : recording ? "SysEx (Recording)" : "SysEx", std::move(sysex));
 	}
 }

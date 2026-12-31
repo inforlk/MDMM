@@ -2383,13 +2383,13 @@ namespace mdJucePlugin
 			return "Cancelling SysEx Transfer...";
 		if(progress->state == md::MidiSysexTransferState::Queued
 			|| progress->state == md::MidiSysexTransferState::NegotiatingTurbo)
-			return "Cancel SysEx Transfer - negotiating TurboMIDI...";
+			return "Cancel SysEx Transfer - Negotiating TurboMIDI...";
 		if(progress->state == md::MidiSysexTransferState::WaitingForReceiveMode)
-			return "Cancel SysEx Transfer - waiting for machine readiness...";
+			return "Cancel SysEx Transfer - Waiting For The Machine...";
 		if(progress->state == md::MidiSysexTransferState::WaitingForDevice)
-			return "Cancel SysEx Transfer - waiting for sample acknowledgement...";
+			return "Cancel SysEx Transfer - Waiting For The Sample's Answer...";
 		if(progress->state == md::MidiSysexTransferState::Retrying)
-			return "Cancel SysEx Transfer - retrying sample packet...";
+			return "Cancel SysEx Transfer - Retrying Sample Packet...";
 		if(progress->state == md::MidiSysexTransferState::Sending)
 		{
 			const auto percent = progress->total == 0 ? size_t{0}
@@ -2761,11 +2761,11 @@ namespace mdJucePlugin
 				+ std::to_string(exportProgress->total) + ")";
 		const auto status = getSysexRecordingStatus();
 		if(!status || !status->recording)
-			return "Record SysEx to File...";
+			return "Record SysEx To File...";
 		if(status->interrupted)
-			return "Stop SysEx Recording (interrupted)...";
-		return "Stop SysEx Recording and Save... (" + std::to_string(status->messages)
-			+ (status->messages == 1 ? " message)" : " messages)");
+			return "Stop SysEx Recording (Interrupted)...";
+		return "Stop SysEx Recording And Save... (" + std::to_string(status->messages)
+			+ (status->messages == 1 ? " Message)" : " Messages)");
 	}
 
 	void Editor::startSysexRecording()

@@ -339,6 +339,49 @@ namespace
 			require(app.processor.getRamRecordingMode() == mode, name + "loading a memory changed the RAM recording mode");
 		}
 
+		// "Save All" in the plug-in: the machine that runs gets it back, new instances start as before.
+		{
+			const auto live = std::make_unique<Instance>(_model, home);
+			loadProject(*live, project);
+			Bytes factoryProject;
+			{
+				require(live->processor.selectStartupMemory({}, error), name + "could not select factory memory");
+				Instance other(_model, home);
+				other.process(16.0);
+				require(other.device([&](md::Device& _d) { return _d.getState(factoryProject, synthLib::StateTypeGlobal); }),
+					name + "could not capture a project");
+				require(live->processor.selectStartupMemory("Live", error), name + "could not select a memory");
+			}
+			auto& plugin = *live;
+			plugin.process(16.0);
+			const auto selected = plugin.processor.getSelectedStartupMemory();
+			plugin.processor.setSampleNames("33 1234 KICK\n");
+			require(plugin.processor.saveStartupMemory("Set", error, false), name + "save failed: " + error.toStdString());
+			require(plugin.processor.getSelectedStartupMemory() == selected,
+				name + "Save All changed what new instances start with");
+			const auto saved = plugin.patchRam();
+			plugin.processor.setSampleNames("33 99 SNAR\n");
+			loadProject(plugin, factoryProject);
+			plugin.process(4.0);
+			require(plugin.patchRam() != saved, name + "the other project was not loaded");
+			require(plugin.processor.loadStartupMemory("Set", error), name + "load failed: " + error.toStdString());
+			for(int second = 0; second < 40; ++second)
+			{
+				plugin.process(1.0);
+				(void)plugin.processor.serviceProjectStateRestore();
+				if(plugin.device([](md::Device& _d) { return !_d.isProjectStateRestorePending(); }))
+					break;
+			}
+			const auto current = plugin.patchRam();
+			size_t differences = 0;
+			for(size_t i = 0; i < current.size(); ++i)
+				differences += current[i] != saved[i];
+			require(differences < current.size() / 100, name + "the plug-in did not get the saved memory back");
+			require(plugin.processor.getSampleNames() == "33 1234 KICK\n", name + "the sample names were not saved");
+			require(plugin.processor.deleteStartupMemory("Set", error)
+				&& home.findChildFiles(juce::File::findFiles, true, "Set.*").isEmpty(), name + "it was not deleted");
+		}
+
 		Instance isolated(_model, {});
 		require(!isolated.processor.supportsStartupMemory(),
 			name + "an instance without a data folder offered a startup memory");
