@@ -2073,8 +2073,8 @@ namespace mdJucePlugin
 			initial = initial.getChildFile("Machinedrum-PlusDrive.mdpd");
 
 		const char* title = _operation == PlusDriveFileOperation::Import
-			? "Import a sparse Machinedrum +Drive image"
-			: "Export this project's Machinedrum +Drive";
+			? "Import a +Drive"
+			: "Export the +Drive";
 		m_storageFileChooser = std::make_unique<juce::FileChooser>(
 			title, initial, "*.mdpd;*.bin", true);
 		const auto safeRoot =
@@ -2142,9 +2142,9 @@ namespace mdJucePlugin
 					showPlusDriveOperationResult(success, result);
 				});
 		genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Warning,
-			"Replace project +Drive?",
-			("Import '" + _file.getFileName()
-				+ "'?\n\nThis replaces every +Drive Snapshot and sample bank in this plug-in instance, then reboots the Machinedrum. Export the current +Drive first if you need a separate recovery image.")
+			"Import this +Drive?",
+			("'" + _file.getFileName()
+				+ "' replaces the current +Drive with all its Snapshots and samples, and restarts the machine.\n\nExport the current one first if you want to keep it.")
 				.toStdString(), completion);
 	}
 
@@ -2172,8 +2172,8 @@ namespace mdJucePlugin
 					showPlusDriveOperationResult(success, result);
 				});
 		genericUI::MessageBox::showYesNo(genericUI::MessageBox::Icon::Warning,
-			"Create blank +Drive?",
-			"This connects a blank +Drive, erasing any existing +Drive Snapshots and sample banks in this plug-in instance, then reboots the Machinedrum. The firmware formats the blank drive during that boot. UW sample flash is not changed.",
+			"Create a new +Drive?",
+			"An empty +Drive replaces the current one with all its Snapshots and samples, and the machine restarts.\n\nExport the current one first if you want to keep it.",
 			completion);
 	}
 
@@ -2189,10 +2189,14 @@ namespace mdJucePlugin
 
 	std::string Editor::plusDriveStatusText() const
 	{
-		if(auto* const processor = dynamic_cast<const AudioPluginAudioProcessor*>(
-			&getProcessor()))
-			return processor->getPlusDrivePersistenceStatus().toStdString();
-		return "PROJECT-OWNED +DRIVE";
+		auto* const processor = dynamic_cast<AudioPluginAudioProcessor*>(&getProcessor());
+		return processor ? processor->getPlusDrivePersistenceStatus().toStdString() : std::string();
+	}
+
+	bool Editor::isPlusDriveConnected() const
+	{
+		auto* const processor = dynamic_cast<AudioPluginAudioProcessor*>(&getProcessor());
+		return processor && processor->isPlusDriveConnected();
 	}
 
 	void Editor::showPlusDriveOperationResult(const bool _success,
@@ -2201,7 +2205,7 @@ namespace mdJucePlugin
 		genericUI::MessageBox::showOk(_success
 				? genericUI::MessageBox::Icon::Info
 				: genericUI::MessageBox::Icon::Warning,
-			_success ? "+Drive operation complete" : "+Drive unchanged",
+			_success ? "Done" : "Nothing was changed",
 			_message.toStdString(), getRmlComponent());
 	}
 

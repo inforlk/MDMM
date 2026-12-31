@@ -70,7 +70,8 @@ namespace mdJucePlugin
 		bool exportPlusDriveImage(const juce::File& _target, juce::String& _result);
 		bool resetPlusDrive(juce::String& _result);
 		bool rebootMachinedrum(juce::String& _result);
-		juce::String getPlusDrivePersistenceStatus() const;
+		bool isPlusDriveConnected();
+		juce::String getPlusDrivePersistenceStatus();
 
 		// The memories new plug-in instances can start with, instead of factory memory. One is
 		// written only when the user asks for it, and a project that the host loads always replaces

@@ -645,7 +645,7 @@ namespace mdJucePlugin
 			.withNonParameterStateChanged(true));
 		if(_replacement && m_standalonePlusDrive)
 			m_standalonePlusDrive->allowReplacementAndFlush();
-		_result = _operation + " applied; the Machinedrum rebooted";
+		_result = _operation + ": done. The Machinedrum has restarted.";
 		return true;
 	}
 
@@ -656,7 +656,7 @@ namespace mdJucePlugin
 		if(!storageImage::readPlusDrive(_source, replacement, _result))
 			return false;
 		return rebootWithPlusDrive(&replacement,
-			"+Drive image '" + _source.getFileName() + "'", _result);
+			"+Drive '" + _source.getFileName() + "'", _result);
 	}
 
 	bool AudioPluginAudioProcessor::exportPlusDriveImage(const juce::File& _target,
@@ -691,31 +691,47 @@ namespace mdJucePlugin
 		}
 		if(data.empty())
 		{
-			_result = "No +Drive is connected. Create or import one first";
+			_result = "There is no +Drive. Create or import one first.";
 			return false;
 		}
 		if(!storageImage::writePlusDriveAtomically(_target, data, _result))
 			return false;
-		_result = "+Drive image exported atomically to " + _target.getFullPathName();
+		_result = "+Drive exported to " + _target.getFullPathName();
 		return true;
 	}
 
 	bool AudioPluginAudioProcessor::resetPlusDrive(juce::String& _result)
 	{
 		const auto blank = md::PlusDrive().copyStorage();
-		return rebootWithPlusDrive(&blank, "Blank +Drive", _result);
+		return rebootWithPlusDrive(&blank, "New +Drive", _result);
 	}
 
 	bool AudioPluginAudioProcessor::rebootMachinedrum(juce::String& _result)
 	{
-		return rebootWithPlusDrive(nullptr, "Reboot", _result);
+		return rebootWithPlusDrive(nullptr, "Restart", _result);
 	}
 
-	juce::String AudioPluginAudioProcessor::getPlusDrivePersistenceStatus() const
+	bool AudioPluginAudioProcessor::isPlusDriveConnected()
 	{
-		return m_standalonePlusDrive
-			? m_standalonePlusDrive->status()
-			: "Project-owned +Drive; saved with the host project";
+		return getPlugin().withDeviceLocked([](synthLib::Device* const _device)
+		{
+			const auto* const device = dynamic_cast<const md::Device*>(_device);
+			return device && device->getHardware().isPlusDriveConnected();
+		});
+	}
+
+	juce::String AudioPluginAudioProcessor::getPlusDrivePersistenceStatus()
+	{
+		if(m_standalonePlusDrive)
+		{
+			const auto problem = m_standalonePlusDrive->status();
+			if(problem.isNotEmpty())
+				return problem;
+		}
+		if(!isPlusDriveConnected())
+			return "No +Drive. Your work is saved without it.";
+		return m_standalonePlusDrive ? "+Drive connected. Changes are saved on their own."
+			: "+Drive connected. It is saved with your DAW project.";
 	}
 
 	void AudioPluginAudioProcessor::initializeStandalonePlusDrivePersistence()

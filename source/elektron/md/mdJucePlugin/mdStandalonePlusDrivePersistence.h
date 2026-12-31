@@ -46,6 +46,7 @@ namespace mdJucePlugin
 		bool ownsWriter() const;
 		bool writable() const;
 		bool authoritative() const;
+		// What the user should know about the file, empty while all is well.
 		juce::String status() const;
 		const juce::File& file() const { return m_file; }
 

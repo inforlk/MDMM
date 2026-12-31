@@ -107,6 +107,7 @@ namespace mdJucePlugin
 		void resetPlusDrive();
 		void rebootMachinedrum();
 		std::string plusDriveStatusText() const;
+		bool isPlusDriveConnected() const;
 		bool hasStorageRecoveryImage() const;
 		void chooseUserSysexFile();
 		void cancelUserSysexTransfer();

@@ -43,17 +43,36 @@
 	<settingsspacer1/>
 	<h1>+Drive</h1>
 	<settingsspacer1/>
-	<label>No +Drive is connected until you create or import one. In a DAW, the +Drive belongs to the project and is saved with it. The standalone application instead keeps one private, atomically replaced checkpoint. Import and export are explicit sparse .mdpd snapshots.</label>
+	<label>The machine's internal disk. It holds up to 128 full copies of its memory (Snapshots). It is optional.</label>
 	<settingsspacer1/>
-	<button id="btImportPlusDrive" class="button">Import +Drive Image...</button>
-	<button id="btExportPlusDrive" class="button">Export +Drive Image...</button>
+	<label id="plusDriveStatus" class="settings-status"/>
 	<settingsspacer1/>
-	<label id="plusDriveStatus">PROJECT-OWNED +DRIVE</label>
+	<table class="settings-table">
+		<tr class="settings-tr">
+			<td class="settings-td settings-action-cell"><button id="btResetPlusDrive" class="button settings-action">New...</button></td>
+			<td class="settings-td settings-action-text">Creates an empty +Drive.</td>
+		</tr>
+		<tr class="settings-tr">
+			<td class="settings-td settings-action-cell"><button id="btImportPlusDrive" class="button settings-action">Import...</button></td>
+			<td class="settings-td settings-action-text">Opens a +Drive from a .mdpd file.</td>
+		</tr>
+		<tr class="settings-tr">
+			<td class="settings-td settings-action-cell"><button id="btExportPlusDrive" class="button settings-action">Export...</button></td>
+			<td class="settings-td settings-action-text">Saves your +Drive to a .mdpd file.</td>
+		</tr>
+	</table>
 	<settingsspacer1/>
-	<button id="btRebootMachinedrum" class="button">Reboot Machinedrum</button>
-	<button id="btResetPlusDrive" class="button">Create Blank +Drive...</button>
+	<label>New and Import replace the current +Drive and restart the machine. Export it first if you want to keep it.</label>
+
 	<settingsspacer1/>
-	<label>Import and blank-drive operations reboot the emulated machine. Standalone changes settle for about one second before checkpointing and are flushed on a clean quit; a forced termination can lose the newest unsettled changes but preserves the previous valid checkpoint. DAW instances never write a hidden external mirror.</label>
+	<h1>Machine</h1>
+	<settingsspacer1/>
+	<table class="settings-table">
+		<tr class="settings-tr">
+			<td class="settings-td settings-action-cell"><button id="btRebootMachinedrum" class="button settings-action">Restart</button></td>
+			<td class="settings-td settings-action-text">Restarts the Machinedrum, like switching it off and on.</td>
+		</tr>
+	</table>
 
 	<settingsspacer1/>
 	<div class="settings-advanced">

@@ -97,25 +97,14 @@ namespace mdJucePlugin
 
 		{
 			std::lock_guard lock(m_mutex);
-			if(result.hasInitialImage)
+			constexpr auto otherInstance = "The program is open twice. Changes to the +Drive here are not kept: "
+				"close the other window and restart this one.";
+			if(m_file.existsAsFile() && !result.hasInitialImage)
 				m_status = m_writer
-					? "Standalone +Drive checkpoint active: " + m_file.getFullPathName()
-					: "Standalone +Drive is read-only for this session; restart after closing "
-						"the other instance to persist changes. Checkpoint: "
-						+ m_file.getFullPathName();
-			else if(m_file.existsAsFile())
-				m_status = m_writer
-					? "Standalone +Drive checkpoint is invalid and was preserved. Import a valid image to replace it. "
-						+ readError
-					: "Standalone +Drive checkpoint is unavailable and another instance owns it. "
-						+ readError;
+					? "The +Drive file cannot be read and was left as it is. Import another one to replace it. " + readError
+					: "The +Drive file cannot be read, and the program is open twice. " + readError;
 			else
-				m_status = m_writer
-					? "No standalone +Drive yet. Creating or importing one stores it at "
-						+ m_file.getFullPathName()
-					: "Standalone +Drive is temporary for this session; restart after closing "
-						"the other instance to persist changes. Checkpoint: "
-						+ m_file.getFullPathName();
+				m_status = m_writer ? juce::String() : juce::String(otherInstance);
 		}
 
 		result.writable = m_writer && !m_writeBlocked;
@@ -226,7 +215,7 @@ namespace mdJucePlugin
 		{
 			std::lock_guard lock(m_mutex);
 			m_status = written
-				? "Standalone +Drive checkpoint is current: " + m_file.getFullPathName()
+				? juce::String()
 				: juce::String(_failurePrefix) + error;
 			if(written)
 				m_authoritative = true;

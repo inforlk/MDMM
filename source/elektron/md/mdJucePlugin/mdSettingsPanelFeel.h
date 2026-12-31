@@ -34,6 +34,7 @@ namespace mdJucePlugin
 		Rml::Element* m_ramRecordingComplete = nullptr;
 		Rml::Element* m_ramRecordingOriginal = nullptr;
 		Rml::Element* m_plusDriveStatus = nullptr;
+		Rml::Element* m_exportPlusDrive = nullptr;
 		std::string m_plusDriveStatusText;
 	};
 }

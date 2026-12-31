@@ -85,6 +85,7 @@ namespace mdJucePlugin
 			updateRestoreAvailability();
 		}
 		m_plusDriveStatus = juceRmlUi::helper::findChild(_root, "plusDriveStatus", false);
+		m_exportPlusDrive = juceRmlUi::helper::findChild(_root, "btExportPlusDrive", false);
 		const auto bindPlusDrive = [_root, this](const char* const _id, void (Editor::*_action)())
 		{
 			if(auto* const button = juceRmlUi::helper::findChild(_root, _id, false))
@@ -114,6 +115,10 @@ namespace mdJucePlugin
 	{
 		if(!m_plusDriveStatus)
 			return;
+		const auto connected = m_editor.isPlusDriveConnected();
+		m_plusDriveStatus->SetClass("connected", connected);
+		if(m_exportPlusDrive)
+			m_exportPlusDrive->SetClass("unavailable", !connected);
 		const auto text = m_editor.plusDriveStatusText();
 		if(text != m_plusDriveStatusText)
 		{

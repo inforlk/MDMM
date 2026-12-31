@@ -76,6 +76,60 @@ button, .elektronBoardKey
 	image-color: #ffffff;
 }
 
+/* The main actions of a settings page: one plain face, large type, each with its explanation beside it. */
+.elektronPanel .settings-action, .elektronPanel .settings-action:active
+{
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 0.55em 0.5em 0.55em 0.5em;
+	font-size: 1.15em;
+	font-weight: bold;
+	color: #15181a;
+	background-color: #e4e6e3;
+	border: 1dp #ffffff;
+	border-radius: 0.3em;
+	box-shadow: none;
+	decorator: none;
+}
+
+.elektronPanel .settings-action:hover
+{
+	background-color: #ffffff;
+}
+
+.elektronPanel .settings-action:active
+{
+	background-color: #b4b8b5;
+}
+
+.elektronPanel .settings-action.unavailable
+{
+	opacity: 0.35;
+	pointer-events: none;
+}
+
+.settings-action-cell
+{
+	width: 11em;
+}
+
+.settings-action-text
+{
+	vertical-align: middle;
+}
+
+.settings-status
+{
+	font-weight: bold;
+	color: #c9ced3;
+}
+
+.settings-status.connected
+{
+	color: #7fe0a4;
+}
+
 .elektronBoardButton
 {
 	decorator: image(elektronBoardKeyShadow.png fill);
