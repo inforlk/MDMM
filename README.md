@@ -222,7 +222,7 @@ of these, and the dump is used if both are there:
 | File | What works |
 |---|---|
 | 8 MB dump (`.bin`) | Everything. |
-| Elektron's OS file (`.syx`), Machinedrum OS 1.63 or Monomachine OS 1.32b | All but the factory samples of the Machinedrum UW and the factory DigiPRO waves of the Monomachine, which the file does not have. Sounds that use them are silent or different. |
+| Elektron's OS file (`.syx`), Machinedrum OS 1.63 or Monomachine OS 1.32b | The machine, with its factory kits and patterns. The file has no factory samples (Machinedrum UW, ROM machines) and no factory DigiPRO waves (Monomachine), so sounds that use them are silent or different. |
 
 Versions 1.0.0 to 1.0.4 are in [MDMM-Metcha](https://github.com/inforlk/MDMM-Metcha/releases).
 
