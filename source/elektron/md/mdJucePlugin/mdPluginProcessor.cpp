@@ -2222,7 +2222,21 @@ namespace mdJucePlugin
 		return juce::String(SequencerModel::patternName(pattern));
 	}
 
-	bool AudioPluginAudioProcessor::savePattern(const juce::String& _name, juce::String& _error)
+	std::vector<uint8_t> AudioPluginAudioProcessor::readPatternAndKit()
+	{
+		std::vector<uint8_t> record;
+		(void)withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
+		{
+			record = _bridge.readPatternBytes(_memory, _bridge.currentPattern(_memory));
+			const auto kit = _bridge.readLiveKit(_memory);
+			record.insert(record.end(), kit.begin(), kit.end());
+			return true;
+		});
+		return record;
+	}
+
+	bool AudioPluginAudioProcessor::savePattern(const juce::String& _name, const std::vector<uint8_t>& _patternAndKit,
+		juce::String& _error) const
 	{
 		_error.clear();
 		if(!isUsableFileName(_name))
@@ -2230,20 +2244,13 @@ namespace mdJucePlugin
 			_error = "This name cannot be used for a file.";
 			return false;
 		}
-		std::vector<uint8_t> record;
-		if(m_patternFolder == juce::File() || !withPatchMemory([&](const md::RamBridge& _bridge, md::RamBridgeMemory& _memory)
-		{
-			record = _bridge.readPatternBytes(_memory, _bridge.currentPattern(_memory));
-			const auto kit = _bridge.readLiveKit(_memory);
-			record.insert(record.end(), kit.begin(), kit.end());
-			return true;
-		}))
+		if(m_patternFolder == juce::File() || _patternAndKit.empty())
 		{
 			_error = "The machine is still starting or busy. Try again in a moment.";
 			return false;
 		}
-		return writeLibraryFile(m_patternFolder.getChildFile(_name + g_patternExtension), patternHeader(m_model), record,
-			_error);
+		return writeLibraryFile(m_patternFolder.getChildFile(_name + g_patternExtension), patternHeader(m_model),
+			_patternAndKit, _error);
 	}
 
 	bool AudioPluginAudioProcessor::loadPattern(const juce::String& _name, juce::String& _error)

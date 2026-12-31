@@ -167,7 +167,7 @@ namespace
 			});
 			const auto sourceBytes = patternOf(source);
 			const auto sourceKit = machine.live();
-			require(!processor.canUndoPatternLoad() && processor.savePattern("Beat", error)
+			require(!processor.canUndoPatternLoad() && processor.savePattern("Beat", processor.readPatternAndKit(), error)
 				&& processor.getPatterns() == juce::StringArray("Beat"), name + "save failed: " + error.toStdString());
 
 			// Give patterns 20 and 21 kits of their own, and see that the machine follows that byte.

@@ -178,9 +178,12 @@ namespace mdJucePlugin
 			+ " & Its Kit As...", ready, false, [this, &processor]
 		{
 			const auto kit = processor.getCurrentKitName();
+			// Read now: a playing song may be in another pattern when the name is typed.
+			const auto record = processor.readPatternAndKit();
 			chooseName("Name this pattern", processor.getPatternFolder(), ".pattern",
 				kit.isEmpty() ? juce::String("My Pattern") : kit,
-				[&processor](const juce::String& _n, juce::String& _e) { return processor.savePattern(_n, _e); });
+				[&processor, record](const juce::String& _n, juce::String& _e)
+					{ return processor.savePattern(_n, record, _e); });
 		});
 		patterns.addEntry("Undo Last Pattern Load", ready && processor.canUndoPatternLoad(), false, [this, &processor]
 		{

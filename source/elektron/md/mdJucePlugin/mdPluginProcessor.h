@@ -130,7 +130,9 @@ namespace mdJucePlugin
 		juce::StringArray getPatterns() const;
 		const juce::File& getPatternFolder() const { return m_patternFolder; }
 		juce::String getCurrentPatternName();	// "A01"
-		bool savePattern(const juce::String& _name, juce::String& _error);
+		// The current pattern and its kit, as savePattern() keeps them. Empty while the machine starts or is busy.
+		std::vector<uint8_t> readPatternAndKit();
+		bool savePattern(const juce::String& _name, const std::vector<uint8_t>& _patternAndKit, juce::String& _error) const;
 		bool loadPattern(const juce::String& _name, juce::String& _error);
 		bool deletePattern(const juce::String& _name, juce::String& _error);
 		bool canUndoPatternLoad() const;
