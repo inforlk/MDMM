@@ -1017,7 +1017,9 @@ namespace mdJucePlugin
 		setRamRecordingMode(getRamRecordingMode());
 		const auto latencyBlocks = getConfig().getIntValue("latencyBlocks", static_cast<int>(getPlugin().getLatencyBlocks()));
 		Processor::setLatencyBlocks(latencyBlocks);
-		initializeStandalonePlusDrivePersistence();
+		// An ephemeral instance never touches the user's own +Drive.
+		if(!_ephemeralConfig || m_standalonePlusDriveFile != juce::File())
+			initializeStandalonePlusDrivePersistence();
 		m_startupDiagnosticsEnabled = !_ephemeralConfig
 			&& juce::JUCEApplicationBase::isStandaloneApp();
 		if(m_startupDiagnosticsEnabled)
