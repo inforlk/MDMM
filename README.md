@@ -41,16 +41,14 @@ works on both machines, except where it says otherwise.
 
 **New in this version:**
 
-- A new pattern editor: every track at once, with its locks, notes and kit below and beside it.
-- New panels, drawn with one light from above: metal grain, shadows, lit LEDs and glass on the display.
-  Keys sink when pressed.
-- Turn a knob and its name and value show over it.
-- An optional stereo output for each track.
-- The machines can also start with Elektron's OS `.syx` file instead of the 8 MB dump, with less in them (see below).
-- Less work for the emulated main processor.
-- A shorter right-click menu, with everything for SysEx in one place.
-- The meters of the Machinedrum's mixer show the right track when tracks are routed to outputs C to F.
-- New names: the plug-ins and their files are called **MDMM Machinedrum** and **MDMM Monomachine**.
+- Load your own samples into the Machinedrum's ROM machines, and see and hear what is in each slot.
+- Save one pattern with its kit, or everything the machine holds, and load it in any project.
+- Choose whether the DAW's Play also starts the machine's pattern.
+- Scales in the Monomachine's piano roll, which also shows more notes at once.
+- Import a `.syx` file into the Monomachine without opening its receive screen first.
+- Clearer settings, with smaller text.
+- The track outputs, which did not work in 1.0.5, now do.
+- Importing a `.syx` file no longer overloads the CPU.
 
 **All the changes:**
 
