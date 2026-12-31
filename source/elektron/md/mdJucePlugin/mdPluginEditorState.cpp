@@ -308,11 +308,11 @@ namespace mdJucePlugin
 		{
 			_menu.addEntry("Pattern", editor->isSequencerViewAvailable(), editor->isSequencerViewOpen(),
 				[editor] { editor->setSequencerViewOpen(!editor->isSequencerViewOpen()); });
-			_menu.addEntry("Mixer", editor->isSequencerViewAvailable(), editor->isMixerViewOpen(),
-				[editor] { editor->setMixerViewOpen(!editor->isMixerViewOpen()); });
 			if(static_cast<AudioPluginAudioProcessor&>(m_processor).getModel() == md::MachineModel::Machinedrum)
 				_menu.addEntry("Samples", editor->isSequencerViewAvailable(), editor->isSamplesViewOpen(),
 					[editor] { editor->setSamplesViewOpen(!editor->isSamplesViewOpen()); });
+			_menu.addEntry("Mixer", editor->isSequencerViewAvailable(), editor->isMixerViewOpen(),
+				[editor] { editor->setMixerViewOpen(!editor->isMixerViewOpen()); });
 		}
 		addKitMenu(_menu);
 		addPatternMenu(_menu);

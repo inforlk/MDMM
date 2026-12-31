@@ -40,6 +40,10 @@ namespace md
 	// the machine has not loaded its samples yet. _plusDrive: one is connected, so the names are kept.
 	bool readSampleBank(RamBridgeMemory& _mem, bool _plusDrive, SampleBank& _bank);
 
+	// The audio of a slot that readSampleBank() found _words in, as the machine keeps it in its flash. Empty if the
+	// flash does not hold it, as for the samples of a +Drive.
+	std::vector<int16_t> readSampleAudio(const std::vector<uint8_t>& _flash, int _slot, uint32_t _words);
+
 	// A name as the machine takes it: capitals, digits and a few signs, NameLength characters at most.
 	std::string sampleName(const std::string& _text);
 

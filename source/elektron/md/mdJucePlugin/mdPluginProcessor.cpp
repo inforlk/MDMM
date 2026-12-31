@@ -394,6 +394,16 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	std::vector<int16_t> AudioPluginAudioProcessor::readSampleAudio(const int _slot, const uint32_t _words)
+	{
+		return getPlugin().withDeviceLocked([&](synthLib::Device* const _device) -> std::vector<int16_t>
+		{
+			const auto* const device = dynamic_cast<const md::Device*>(_device);
+			return device && !device->getHardware().isPlusDriveConnected()
+				? device->getHardware().readSampleAudio(_slot, _words) : std::vector<int16_t>();
+		});
+	}
+
 	void AudioPluginAudioProcessor::addToOutput(juce::AudioBuffer<float>& _buffer)
 	{
 		m_samplePreview.process(_buffer, getHostSamplerate(), getOutputGain());

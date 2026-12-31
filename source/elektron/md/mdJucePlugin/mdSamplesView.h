@@ -43,11 +43,12 @@ namespace mdJucePlugin
 		{
 			std::function<void(SequencerModel::ViewTab)> openView;
 			std::function<bool(md::SampleBank&)> readBank;
+			std::function<std::vector<int16_t>(int _slot, uint32_t _words)> readAudio;	// of a slot, empty if not known
 			std::function<void(int _slot, uint32_t _words, const std::string& _name)> setName;
 			std::function<bool(std::vector<uint8_t>&&, std::string& _error)> send;
 			std::function<Transfer()> transfer;	// of what send() started
 			std::function<void()> cancel;
-			std::function<void(const SampleFile&)> listen;
+			std::function<void(const std::vector<int16_t>&, double _rate)> listen;
 			std::function<void()> stopListening;
 			std::function<bool()> isListening;
 			std::function<void()> chooseFiles;	// hands them to addFiles()
@@ -83,6 +84,15 @@ namespace mdJucePlugin
 			uint32_t words() const { return static_cast<uint32_t>(file.samples.size()); }
 		};
 
+		// The sample in the selected slot, read when it is chosen.
+		struct Stored
+		{
+			int slot = -1;
+			uint32_t words = 0;
+			std::vector<int16_t> samples;
+			std::vector<float> peaks;
+		};
+
 		struct Sent
 		{
 			int slot;
@@ -116,6 +126,8 @@ namespace mdJucePlugin
 		void select(int _slot);
 		void moveTo(int _slot);
 		void send();
+		void readStored();
+		bool canListen() const;
 		void finishTransfer(const Transfer& _transfer);
 		void showName();		// the name field, for what is selected
 		void nameChanged();
@@ -125,6 +137,7 @@ namespace mdJucePlugin
 		void paintTopBar(juce::Graphics& _g) const;
 		void paintSlot(juce::Graphics& _g, int _slot) const;
 		void paintSide(juce::Graphics& _g) const;
+		void paintWave(juce::Graphics& _g, const std::vector<float>& _peaks, uint32_t _colour) const;
 		void repaint();
 
 		bool pointer(const Rml::Event& _event, float& _x, float& _y) const;
@@ -150,6 +163,7 @@ namespace mdJucePlugin
 		double m_readAt = 0;
 		std::map<int, Pending> m_pending;
 		int m_selected = -1;
+		Stored m_stored;
 		Hit m_hover;
 		int m_dropSlot = -1;	// under files dragged over the view
 		bool m_dropping = false;

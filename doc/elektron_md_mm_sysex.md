@@ -142,5 +142,8 @@ other compilers, sanitizers, CPU architectures, and release packaging.
 - The Samples view builds Sample Dump Standard messages from audio files (`mdsamplebank.*`) and sends them all in one
   transfer. The machine shows them in its slot table only after its own window closes. ROM-33 to ROM-48 follow the RAM
   machines there and in the machine numbers (176 to 191).
+- In the flash, 0x2c0000 to 0x79ffff, a sample starts a 64 KB sector with a 24-byte header: 0x18, the slot, the bits
+  and, low word first, the period in ns and the length. The rest goes on in sectors that start with 0x1a and the slot,
+  round the end of the area (`md::readSampleAudio`). A first byte of 0 marks a deleted sector.
 - After a requested dump, OS 1.63 leaves the trigger keys to its sample window when that closes. `PadRepair`
   (`mdpadrepair.h`) gives them back after every transfer.

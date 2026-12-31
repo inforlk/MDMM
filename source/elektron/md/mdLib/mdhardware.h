@@ -144,6 +144,10 @@ namespace md
 		Microcontroller& getUC() { return m_uc; }
 		std::vector<uint8_t> copyPatchRam() const;
 		std::vector<uint8_t> copyFlashData() const { return m_uc.copyFlashData(); }
+		std::vector<int16_t> readSampleAudio(const int _slot, const uint32_t _words) const
+		{
+			return m_uc.readSampleAudio(_slot, _words);
+		}
 		std::vector<uint8_t> copyUserFlash() const { return m_uc.copyUserFlash(); }
 		// Machinedrum +Drive. The sparse MDPD image is project-owned machine data.
 		// No drive is connected until a project, the standalone checkpoint, or an

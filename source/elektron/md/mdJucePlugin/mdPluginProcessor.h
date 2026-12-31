@@ -207,6 +207,8 @@ namespace mdJucePlugin
 		// The Machinedrum's samples, with the names the machine keeps or, without a +Drive, the ones given here. False
 		// while the machine starts or is busy, or for an OS without known addresses.
 		bool readSampleBank(md::SampleBank& _bank);
+		// The audio of one of its slots, empty if the machine does not give it.
+		std::vector<int16_t> readSampleAudio(int _slot, uint32_t _words);
 		// The name of a sample sent to the machine. It holds as long as the slot has that length, and is saved with the
 		// project.
 		void setSampleName(int _slot, uint32_t _words, const std::string& _name);

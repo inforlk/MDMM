@@ -88,7 +88,7 @@ works on both machines, except where it says otherwise.
 ## How to use it
 
 **Pattern editor.** Open it with the **PATTERN** key on the panel or from the menu. The tabs **Panel**,
-**Pattern** and **Mixer** at the top switch between the views.
+**Pattern** and **Mixer**, and **Samples** on the Machinedrum, switch between the views.
 
 | Mouse | What it does |
 |---|---|
@@ -172,9 +172,9 @@ solo again. It changes the base channel in the machine's current global settings
 **Tempo sync.** In **Tempo Sync**, **External (DAW)** makes the machine follow your DAW's tempo
 while it plays. Back on **Internal**, it stays at the DAW's last tempo.
 
-**Samples** (Machinedrum). Press SAMPLES on the panel, drop files on a slot or click the box to choose them, and press
-**Send to machine**. They become mono, 16 bit and at most 44.1 kHz. Then put that ROM machine on a track. The samples stay
-in the DAW's project.
+**Samples** (Machinedrum). Press SAMPLES on the panel. Click a ROM slot to see its wave, and **Listen** to hear it.
+Drop files on a slot or click the box to choose them, and press **Send to machine**. They become mono, 16 bit and at
+most 44.1 kHz. Then put that ROM machine on a track. The samples stay in the DAW's project.
 
 **Start With DAW.** With the tick, the DAW's Play also starts the machine's pattern. Click it to take the tick away
 and play the machine only with your MIDI clips. The project keeps the choice.

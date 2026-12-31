@@ -3,6 +3,7 @@
 #include "mdfrontpanel.h"
 #include "mdmemorymap.h"
 #include "mdrom.h"
+#include "mdsamplebank.h"
 
 #include "mc68k/memoryOps.h"
 #include "mc68k/Musashi/m68k.h"
@@ -170,6 +171,14 @@ namespace md
 	{
 		std::shared_lock lock(m_flashMutex);
 		return m_flashData;
+	}
+
+	std::vector<int16_t> Microcontroller::readSampleAudio(const int _slot, const uint32_t _words) const
+	{
+		if(m_model != MachineModel::Machinedrum)
+			return {};
+		std::shared_lock lock(m_flashMutex);
+		return md::readSampleAudio(m_flashData, _slot, _words);
 	}
 
 	std::vector<uint8_t> Microcontroller::copyUserFlash() const

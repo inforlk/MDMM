@@ -1352,7 +1352,11 @@ namespace mdJucePlugin
 	{
 		const auto all = viewTabs();
 		const auto w = all.w / static_cast<float>(viewTabCount());
-		return {all.x + static_cast<float>(_tab) * w + 1.0f, all.y + 1.0f, w - 2.0f, all.h - 2.0f};
+		// In the order of the panel's keys: SAMPLES, where there is one, before MIXER.
+		auto place = static_cast<int>(_tab);
+		if(viewTabCount() > static_cast<int>(ViewTab::Samples))
+			place = _tab == ViewTab::Mixer ? 3 : _tab == ViewTab::Samples ? 2 : place;
+		return {all.x + static_cast<float>(place) * w + 1.0f, all.y + 1.0f, w - 2.0f, all.h - 2.0f};
 	}
 
 	SequencerModel::Hit SequencerModel::hitTest(const float _x, const float _y) const

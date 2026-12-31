@@ -55,6 +55,20 @@ namespace mdJucePlugin
 			return bytes < g_bytesPerMegabyte ? std::to_string(static_cast<int>(std::ceil(bytes / 1000.0))) + " KB"
 				: decimals(bytes / g_bytesPerMegabyte, 2) + " MB";
 		}
+
+		std::vector<float> peaksOf(const std::vector<int16_t>& _samples)
+		{
+			std::vector<float> peaks(g_peaks, 0.0f);
+			// Each bar takes at least one sample, also of a sample shorter than the picture.
+			for(size_t bar = 0; bar < peaks.size() && !_samples.empty(); ++bar)
+			{
+				const auto begin = bar * _samples.size() / peaks.size();
+				const auto end = std::max(begin + 1, (bar + 1) * _samples.size() / peaks.size());
+				for(auto i = begin; i < end; ++i)
+					peaks[bar] = std::max(peaks[bar], std::abs(static_cast<float>(_samples[i])) / 32768.0f);
+			}
+			return peaks;
+		}
 	}
 
 	SamplesView::SamplesView(const SequencerModel& _model, Rml::Element& _body, Host _host,
@@ -162,6 +176,7 @@ namespace mdJucePlugin
 		if(_open)
 		{
 			m_readAt = 0;
+			m_stored = {};
 			m_view->RemoveProperty(Rml::PropertyId::Display);
 		}
 		else
@@ -223,6 +238,7 @@ namespace mdJucePlugin
 				select(emptySlotFrom(0));
 			if(changed)
 				repaint();
+			readStored();
 		}
 		if(m_storing.empty())
 			return;
@@ -240,6 +256,8 @@ namespace mdJucePlugin
 				? "Done. Put the machine " + machineName(m_storing.front().slot) + " on a track to play it."
 				: "Done. Put their ROM machines on tracks to play them.");
 		m_storing.clear();
+		m_stored = {};
+		readStored();
 		showName();
 		repaint();
 	}
@@ -331,12 +349,7 @@ namespace mdJucePlugin
 				}
 			}
 			p.name = p.file.name;
-			p.peaks.assign(g_peaks, 0.0f);
-			for(size_t i = 0; i < p.file.samples.size(); ++i)
-			{
-				auto& peak = p.peaks[i * g_peaks / p.file.samples.size()];
-				peak = std::max(peak, std::abs(static_cast<float>(p.file.samples[i])) / 32768.0f);
-			}
+			p.peaks = peaksOf(p.file.samples);
 			m_pending[target] = std::move(p);
 			++added;
 		}
@@ -349,8 +362,32 @@ namespace mdJucePlugin
 	void SamplesView::select(const int _slot)
 	{
 		m_selected = _slot;
+		readStored();
 		showName();
 		repaint();
+	}
+
+	void SamplesView::readStored()
+	{
+		const auto words = m_selected < 0 ? 0 : slot(m_selected).words;
+		if(m_stored.slot == m_selected && m_stored.words == words && (!words || !m_stored.samples.empty()))
+			return;
+		if(m_listening && !pending(m_selected))
+			m_host.stopListening();
+		m_stored = {m_selected, words, {}, {}};
+		if(!words)
+			return;
+		// Empty while the machine still writes it: the next look tries again.
+		m_stored.samples = m_host.readAudio(m_selected, words);
+		if(m_stored.samples.empty())
+			return;
+		m_stored.peaks = peaksOf(m_stored.samples);
+		repaint();
+	}
+
+	bool SamplesView::canListen() const
+	{
+		return !isSending() && (pending(m_selected) || !m_stored.samples.empty());
 	}
 
 	void SamplesView::moveTo(const int _slot)
@@ -454,13 +491,20 @@ namespace mdJucePlugin
 	SamplesView::Rect SamplesView::waveRect() const { return {sideX() + 16.0f, 88.0f, 298.0f, 92.0f}; }
 	SamplesView::Rect SamplesView::slotBox() const { return {sideX() + 82.0f, 230.0f, 232.0f, 28.0f}; }
 	SamplesView::Rect SamplesView::nameBox() const { return {sideX() + 82.0f, 266.0f, 232.0f, 28.0f}; }
-	SamplesView::Rect SamplesView::listenButton() const { return {sideX() + 16.0f, 334.0f, 92.0f, 30.0f}; }
+
+	SamplesView::Rect SamplesView::listenButton() const
+	{
+		return {sideX() + 16.0f, pending(m_selected) ? 334.0f : 210.0f, 92.0f, 30.0f};
+	}
+
 	SamplesView::Rect SamplesView::sendButton() const { return {sideX() + 114.0f, 334.0f, 200.0f, 30.0f}; }
 	SamplesView::Rect SamplesView::removeButton() const { return {sideX() + 254.0f, 56.0f, 60.0f, 22.0f}; }
 
 	SamplesView::Rect SamplesView::filesBox() const
 	{
-		return pending(m_selected) ? Rect{sideX() + 16.0f, m_model.height() - 86.0f, 298.0f, 70.0f}
+		if(pending(m_selected))
+			return {sideX() + 16.0f, m_model.height() - 86.0f, 298.0f, 70.0f};
+		return m_selected >= 0 && slot(m_selected).words ? Rect{sideX() + 16.0f, 254.0f, 298.0f, 66.0f}
 			: Rect{sideX() + 16.0f, 88.0f, 298.0f, 206.0f};
 	}
 
@@ -478,12 +522,12 @@ namespace mdJucePlugin
 			return {Kind::Files};
 		if((!m_pending.empty() || isSending()) && sendButton().contains(_x, _y))
 			return {Kind::Send};
+		if((pending(m_selected) || (m_selected >= 0 && slot(m_selected).words)) && listenButton().contains(_x, _y))
+			return {Kind::Listen};
 		if(!pending(m_selected))
 			return {};
 		if(slotBox().contains(_x, _y))
 			return {Kind::SlotMenu};
-		if(listenButton().contains(_x, _y))
-			return {Kind::Listen};
 		if(removeButton().contains(_x, _y))
 			return {Kind::Remove};
 		return {};
@@ -578,6 +622,20 @@ namespace mdJucePlugin
 			juce::Justification::centredRight);
 	}
 
+	void SamplesView::paintWave(juce::Graphics& _g, const std::vector<float>& _peaks, const uint32_t _colour) const
+	{
+		const auto wave = rect(waveRect());
+		_g.setColour(rgb(g_edge));
+		_g.fillRoundedRectangle(wave, 3.5f);
+		_g.setColour(rgb(_colour));
+		const auto pitch = (wave.getWidth() - 12.0f) / static_cast<float>(g_peaks);
+		for(size_t i = 0; i < _peaks.size(); ++i)
+		{
+			const auto h = std::max(1.0f, _peaks[i] * (wave.getHeight() - 12.0f));
+			_g.fillRect(wave.getX() + 6.0f + pitch * static_cast<float>(i), wave.getCentreY() - h / 2, pitch * 0.62f, h);
+		}
+	}
+
 	void SamplesView::paintSide(juce::Graphics& _g) const
 	{
 		const auto x = sideX();
@@ -615,16 +673,7 @@ namespace mdJucePlugin
 		{
 			if(!isSending())
 				button(removeButton(), Kind::Remove, "Remove", true);
-			const auto wave = rect(waveRect());
-			_g.setColour(rgb(g_edge));
-			_g.fillRoundedRectangle(wave, 3.5f);
-			_g.setColour(rgb(g_accent));
-			const auto pitch = (wave.getWidth() - 12.0f) / static_cast<float>(g_peaks);
-			for(int i = 0; i < g_peaks; ++i)
-			{
-				const auto h = std::max(1.0f, p->peaks[static_cast<size_t>(i)] * (wave.getHeight() - 12.0f));
-				_g.fillRect(wave.getX() + 6.0f + pitch * static_cast<float>(i), wave.getCentreY() - h / 2, pitch * 0.62f, h);
-			}
+			paintWave(_g, p->peaks, g_accent);
 			text(_g, p->file.fileName, {x + 16.0f, 185, 298, 18}, 12.0f, rgb(g_text));
 			text(_g, p->file.format, {x + 16.0f, 202, 298, 18}, 11.0f, rgb(g_label));
 
@@ -653,8 +702,14 @@ namespace mdJucePlugin
 			button(listenButton(), Kind::Listen, m_listening ? "Stop" : "Listen", !isSending());
 		}
 		else if(in.words && in.rate > 0)
+		{
+			paintWave(_g, m_stored.peaks, g_label);
+			if(m_stored.samples.empty())
+				text(_g, "No preview of this sample", rect(waveRect()), 12.0f, rgb(g_label), juce::Justification::centred);
 			text(_g, decimals(in.words / in.rate, 2) + " s, uses " + size(in.words) + ", "
-				+ decimals(in.rate / 1000.0, 1) + " kHz", {x + 16.0f, 308.0f, 298, 18}, 12.0f, rgb(g_label));
+				+ decimals(in.rate / 1000.0, 1) + " kHz", {x + 16.0f, 185.0f, 298, 18}, 12.0f, rgb(g_label));
+			button(listenButton(), Kind::Listen, m_listening ? "Stop" : "Listen", canListen());
+		}
 
 		if(!m_pending.empty() || isSending())
 		{
@@ -761,8 +816,10 @@ namespace mdJucePlugin
 		case Kind::Listen:
 			if(m_listening)
 				m_host.stopListening();
-			else if(!isSending())
-				m_host.listen(pending(m_selected)->file);
+			else if(const auto* p = canListen() ? pending(m_selected) : nullptr)
+				m_host.listen(p->file.samples, p->file.rate);
+			else if(canListen())
+				m_host.listen(m_stored.samples, slot(m_selected).rate);
 			return;
 		case Kind::Send:
 			if(!isSending())

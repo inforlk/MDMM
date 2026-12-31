@@ -591,6 +591,7 @@ namespace mdJucePlugin
 		SamplesView::Host host;
 		host.openView = [this](const SequencerModel::ViewTab _view) { showView(_view); };
 		host.readBank = [&processor](md::SampleBank& _bank) { return processor.readSampleBank(_bank); };
+		host.readAudio = [&processor](const int _slot, const uint32_t _words) { return processor.readSampleAudio(_slot, _words); };
 		host.setName = [&processor](const int _slot, const uint32_t _words, const std::string& _name)
 		{
 			processor.setSampleName(_slot, _words, _name);
@@ -601,9 +602,9 @@ namespace mdJucePlugin
 		};
 		host.transfer = [this] { return m_sampleTransfer; };
 		host.cancel = [this] { cancelUserSysexTransfer(); };
-		host.listen = [&processor](const SampleFile& _file)
+		host.listen = [&processor](const std::vector<int16_t>& _samples, const double _rate)
 		{
-			processor.getSamplePreview().start(_file.samples, _file.rate);
+			processor.getSamplePreview().start(_samples, _rate);
 		};
 		host.stopListening = [&processor] { processor.getSamplePreview().stop(); };
 		host.isListening = [&processor] { return processor.getSamplePreview().isPlaying(); };

@@ -21,6 +21,16 @@ namespace md
 		// The +Drive's sample bank in use: per slot a name and the sum of its bytes.
 		constexpr uint32_t g_driveNames = 0x2b7036;
 
+		// The flash. A sample begins a sector with a header: 0x18, slot, bits, then period and length with the low word
+		// first. What does not fit goes on in the next sectors that begin with 0x1a and the slot, round the area's end.
+		constexpr size_t g_sector = 0x10000;
+		constexpr size_t g_samplesBegin = 0x2c0000;
+		constexpr size_t g_samplesEnd = 0x7a0000;
+		constexpr uint8_t g_firstSector = 0x18;
+		constexpr uint8_t g_nextSector = 0x1a;
+		constexpr size_t g_firstHeader = 24;
+		constexpr size_t g_nextHeader = 4;
+
 		constexpr size_t g_packetWords = 40;	// 120 bytes of data, three to a 16-bit word
 
 		uint32_t read32(RamBridgeMemory& _mem, const uint32_t _addr)
@@ -71,6 +81,37 @@ namespace md
 			return false;
 		_bank = std::move(bank);
 		return true;
+	}
+
+	std::vector<int16_t> readSampleAudio(const std::vector<uint8_t>& _flash, const int _slot, const uint32_t _words)
+	{
+		if(_flash.size() < g_samplesEnd || _slot < 0 || _slot >= SampleBank::Slots || !_words || _words > g_maxWords)
+			return {};
+		const auto word = [&](const size_t _at) { return static_cast<uint32_t>(_flash[_at] << 8 | _flash[_at + 1]); };
+		constexpr auto sectors = (g_samplesEnd - g_samplesBegin) / g_sector;
+		for(size_t first = 0; first < sectors; ++first)
+		{
+			const auto begin = g_samplesBegin + first * g_sector;
+			if(_flash[begin] != g_firstSector || _flash[begin + 1] != _slot)
+				continue;
+			// A looped sample plays to the end of its loop only.
+			const auto stored = word(begin + 8) | word(begin + 10) << 16;
+			if(stored < _words)
+				continue;
+			std::vector<int16_t> samples;
+			samples.reserve(_words);
+			for(size_t i = 0; i < sectors && samples.size() < _words; ++i)
+			{
+				const auto sector = g_samplesBegin + (first + i) % sectors * g_sector;
+				if(i && (_flash[sector] != g_nextSector || _flash[sector + 1] != _slot))
+					continue;
+				for(auto at = sector + (i ? g_nextHeader : g_firstHeader); at < sector + g_sector && samples.size() < _words; at += 2)
+					samples.push_back(static_cast<int16_t>(word(at)));
+			}
+			if(samples.size() == _words)
+				return samples;
+		}
+		return {};
 	}
 
 	std::string sampleName(const std::string& _text)

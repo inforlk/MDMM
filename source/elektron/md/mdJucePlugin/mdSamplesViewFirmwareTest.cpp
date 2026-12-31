@@ -51,6 +51,7 @@ namespace mdJucePlugin
 		static Rect remove(const SamplesView& _v) { return _v.removeButton(); }
 		static const md::SampleBank& bank(const SamplesView& _v) { return _v.m_bank; }
 		static bool hasBank(const SamplesView& _v) { return _v.m_hasBank; }
+		static const std::vector<int16_t>& stored(const SamplesView& _v) { return _v.m_stored.samples; }
 		static size_t pending(const SamplesView& _v) { return _v.m_pending.size(); }
 		static bool hasPending(const SamplesView& _v, const int _s) { return _v.pending(_s) != nullptr; }
 		static int selected(const SamplesView& _v) { return _v.m_selected; }
@@ -136,6 +137,28 @@ namespace
 		}
 		require(md::encodeSampleDump(48, "A", words, 44100.0).empty() && md::encodeSampleDump(0, "A", {}, 44100.0).empty(),
 			"a sample out of range was encoded");
+		// A sample in the flash that starts in the area's last sector and goes on in a free one near its beginning.
+		std::vector<int16_t> longSample(40000);
+		for(size_t i = 0; i < longSample.size(); ++i)
+			longSample[i] = static_cast<int16_t>(i * 7 - 9000);
+		std::vector<uint8_t> flash(0x800000, 0xff);
+		const auto put = [&](const size_t _at, const std::initializer_list<uint8_t> _bytes)
+		{
+			std::copy(_bytes.begin(), _bytes.end(), flash.begin() + static_cast<std::ptrdiff_t>(_at));
+		};
+		put(0x790000, {0x18, 45, 0, 16, 0x58, 0x94, 0, 0, 0x9c, 0x40, 0, 0});
+		put(0x310000, {0x1a, 45, 0xff, 0xff});
+		put(0x320000, {0x00, 45, 0xff, 0xff});	// one that was deleted
+		constexpr size_t inFirst = (0x10000 - 24) / 2;
+		for(size_t i = 0; i < longSample.size(); ++i)
+		{
+			const auto at = i < inFirst ? 0x790000 + 24 + i * 2 : 0x310000 + 4 + (i - inFirst) * 2;
+			flash[at] = static_cast<uint8_t>(static_cast<uint16_t>(longSample[i]) >> 8);
+			flash[at + 1] = static_cast<uint8_t>(longSample[i] & 0xff);
+		}
+		require(md::readSampleAudio(flash, 45, 40000) == longSample, "a sample in two sectors was not read");
+		require(md::readSampleAudio(flash, 45, 40001).empty() && md::readSampleAudio(flash, 44, 40000).empty(),
+			"a sample that is not there was read");
 		std::cout << "  files are read, made mono and converted\n";
 	}
 
@@ -325,6 +348,20 @@ namespace
 		require(filled > 0 && filled < 48 && before.freeWords > 0, "the factory samples were not read");
 		require(!before.slots[static_cast<size_t>(Access::selected(view))].words, "no empty slot was chosen");
 		session.snapshot("empty");
+		// The factory samples show their wave and can be heard.
+		for(int s = 0; s < filled; ++s)
+		{
+			session.click(Access::slot(view, s));
+			require(Access::stored(view).size() == before.slots[static_cast<size_t>(s)].words, "no audio of slot "
+				+ std::to_string(s + 1));
+		}
+		session.click(Access::slot(view, 27));
+		session.snapshot("factory");
+		session.click(Access::listen(view));
+		const auto factory = session.record(0.2);
+		require(*std::max_element(factory.begin(), factory.end()) > 0.05f, "Listen did not play a factory sample");
+		session.click(Access::listen(view));
+		session.click(Access::slot(view, filled));
 
 		// One file on a slot, then two more, of which the second goes on to the next empty one.
 		const auto kick = writeTone(_folder, "kick_909.wav", 48000.0, 2, 24, 0.6);
@@ -374,6 +411,11 @@ namespace
 		session.settle();
 		session.click(Access::slot(view, 41));
 		session.snapshot("done");
+		require(Access::stored(view) == sent.samples, "the slot's audio is not what was sent");
+		session.click(Access::listen(view));
+		const auto again = session.record(0.1);
+		require(purity(again, 48000.0, g_tone) > 0.99, "Listen did not play the slot");
+		session.click(Access::listen(view));
 		const auto after = Access::bank(view);
 		std::cout << "  now " << after.usedWords() * 2 << " bytes, " << after.freeWords * 2 << " free\n";
 		require(after.slots[41].words == sent.samples.size() && after.slots[41].name == "BD#1"

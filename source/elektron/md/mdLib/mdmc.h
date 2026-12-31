@@ -161,6 +161,7 @@ namespace md
 		std::vector<uint8_t> copyPatchRam() const;
 		bool replacePatchRam(const std::vector<uint8_t>& _data);
 		std::vector<uint8_t> copyFlashData() const;
+		std::vector<int16_t> readSampleAudio(int _slot, uint32_t _words) const;	// see mdsamplebank.h
 		std::vector<uint8_t> copyUserFlash() const;
 		// Scheduler-thread-only bounded state transfer. The containing Hardware is
 		// serialized by synthLib::Plugin, so these avoid taking a callback-time lock.
