@@ -88,7 +88,7 @@ namespace mdJucePlugin
 		startup.addEntry("Save This Machine's Memory As...", [this, &processor, selected]
 		{
 			chooseName("Name this memory", processor.getStartupMemoryFolder(), ".state",
-				selected.isEmpty() ? juce::String("My memory") : selected,
+				selected.isEmpty() ? juce::String("My Memory") : selected,
 				[&processor](const juce::String& _n, juce::String& _e) { return processor.saveStartupMemory(_n, _e); });
 		});
 		_menu.addSubMenu("New Instances Start With", std::move(startup));
@@ -137,7 +137,7 @@ namespace mdJucePlugin
 		{
 			const auto current = processor.getCurrentKitName();
 			chooseName("Name this kit", processor.getKitFolder(), ".kit",
-				current.isEmpty() ? juce::String("My kit") : current,
+				current.isEmpty() ? juce::String("My Kit") : current,
 				[&processor](const juce::String& _n, juce::String& _e) { return processor.saveKit(_n, _e); });
 		});
 		kits.addEntry("Undo Last Kit Load", ready && processor.canUndoKitLoad(), false, [this, &processor]
