@@ -76,6 +76,52 @@ button, .elektronBoardKey
 	image-color: #ffffff;
 }
 
+/* The headings of the settings leave the room to the options. */
+.elektronPanel .settings-page h1
+{
+	font-size: 1.35em;
+	text-align: left;
+	padding: 0.1em 0em 0.25em 0em;
+	background-color: transparent;
+	border-radius: 0dp;
+	border-bottom: 1dp #7b818a;
+	margin-bottom: 0.4em;
+}
+
+.elektronPanel .settings-page h2, .elektronPanel .settings-page h3
+{
+	font-size: 1.1em;
+	text-align: left;
+}
+
+/* The list of pages: names, with a mark beside the open one. */
+.elektronPanel .settings-root .settings-category-button, .elektronPanel .settings-root .settings-category-button:active
+{
+	font-size: 1.1em;
+	text-align: left;
+	color: #c9ced3;
+	background-color: transparent;
+	border: 0dp transparent;
+	border-left: 3dp transparent;
+	border-radius: 0dp;
+	box-shadow: none;
+	decorator: none;
+}
+
+.elektronPanel .settings-root .settings-category-button:hover
+{
+	color: #ffffff;
+	background-color: #ffffff14;
+}
+
+.elektronPanel .settings-root .settings-category-button:checked
+{
+	font-weight: bold;
+	color: #ffffff;
+	background-color: #ffffff1c;
+	border-left-color: #ff8a3c;
+}
+
 /* The buttons of the settings pages: one plain light face with dark type. */
 .elektronPanel .settings-page .button, .elektronPanel .settings-page .button:active,
 .elektronPanel .settings-page .button:checked

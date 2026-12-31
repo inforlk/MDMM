@@ -766,7 +766,7 @@
 .settings-parent .settings-root
 {
 	width: 62%;
-	font-size: 11dp;
+	font-size: 9dp;
 }
 
 /* So are the menus. */
