@@ -111,7 +111,7 @@ namespace mdJucePlugin
 			: std::to_string(channels) + " channels") + ", " + std::to_string(reader->bitsPerSample) + " bit, "
 			+ kilohertz(reader->sampleRate);
 		const auto result = "mono, 16 bit, " + kilohertz(sample.rate);
-		sample.format = source + " \xe2\x86\x92 " + result;
+		sample.format = source + " to " + result;
 		if(channels == 1 && reader->bitsPerSample == 16 && sample.rate == reader->sampleRate)
 			sample.format = source;
 		_sample = std::move(sample);

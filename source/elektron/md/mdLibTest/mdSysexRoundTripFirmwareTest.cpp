@@ -181,7 +181,7 @@ namespace
 
 int main(int argc, char** argv)
 {
-	std::setvbuf(stdout, nullptr, _IOLBF, 0);
+	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	if(argc != 2 && argc != 3)
 	{
 		std::puts("usage: mdSysexRoundTripFirmwareTest <MD-ROM> [output-prefix]");

@@ -200,7 +200,11 @@ foreach ($bundle in @($mdVst3, $mmVst3)) {
         Remove-Item -Force
 }
 $previousPath = $env:PATH
+$previousDataRoot = $env:GEARMULATOR_DATA_ROOT
 try {
+    # A data folder of its own: the settings of the person who builds (track outputs) change the audio buses.
+    $env:GEARMULATOR_DATA_ROOT = Join-Path $BuildDir 'verify-data'
+    New-Item -ItemType Directory -Force -Path $env:GEARMULATOR_DATA_ROOT | Out-Null
     if ($PgoMode -eq 'generate') {
         $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
         $installationPath = (& $vswhere -latest -products * -property installationPath).Trim()
@@ -219,6 +223,7 @@ try {
     }
 } finally {
     $env:PATH = $previousPath
+    $env:GEARMULATOR_DATA_ROOT = $previousDataRoot
 }
 
 if ($PgoMode -eq 'generate') {

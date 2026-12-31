@@ -126,7 +126,7 @@ namespace
 
 int main(int argc, char** argv)
 {
-	std::setvbuf(stdout, nullptr, _IOLBF, 0);
+	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const bool mm = argc == 4 && std::string(argv[1]) == "mm";
 	if(!((argc == 3 || argc == 4) && std::string(argv[1]) == "md") && !mm)
 	{

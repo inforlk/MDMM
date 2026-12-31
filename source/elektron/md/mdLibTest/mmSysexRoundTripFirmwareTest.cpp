@@ -205,7 +205,7 @@ namespace
 
 int main(int argc, char** argv)
 {
-	std::setvbuf(stdout, nullptr, _IOLBF, 0);
+	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	if(argc != 3 && argc != 4)
 	{
 		std::puts("usage: mmSysexRoundTripFirmwareTest <MM-ROM> <1MiB-patch-ram> [output-prefix]");
