@@ -1762,7 +1762,7 @@ namespace md
 			ram.data = window.data;
 			ram.size = window.size;
 			ram.lines.resize((window.size >> g_lineShift) + 1);
-			ram.blocks.resize(ram.lines.size());
+			ram.pages.resize((ram.lines.size() + Ram::LinesPerPage - 1) / Ram::LinesPerPage);
 			m_ram.push_back(std::move(ram));
 		}
 		for(const auto& window : _windows)
@@ -1815,8 +1815,10 @@ namespace md
 		for(auto& ram : m_ram)
 		{
 			std::fill(ram.lines.begin(), ram.lines.end(), uint8_t{0});
-			for(auto& blocks : ram.blocks)
-				blocks.clear();
+			for(auto& page : ram.pages)
+				if(page)
+					for(auto& blocks : *page)
+						blocks.clear();
 		}
 	}
 
@@ -1882,7 +1884,7 @@ namespace md
 		// A write of 4 bytes is only looked up by its first one
 		for(auto line = (block->begin < 3 ? 0 : block->begin - 3) >> g_lineShift; line <= (block->end - 1) >> g_lineShift; ++line)
 		{
-			target.blocks[line].push_back(block.get());
+			target.blocksForInsert(line).push_back(block.get());
 			target.lines[line] = 1;
 		}
 		lookup = {block->entry, _pc, 0};
@@ -1910,7 +1912,7 @@ namespace md
 		auto& ram = m_ram[_block.ram];
 		for(auto line = (_block.begin < 3 ? 0 : _block.begin - 3) >> g_lineShift; line <= (_block.end - 1) >> g_lineShift; ++line)
 		{
-			auto& blocks = ram.blocks[line];
+			auto& blocks = ram.blocksForLine(line);
 			blocks.erase(std::find(blocks.begin(), blocks.end(), &_block));
 			if(blocks.empty())
 				ram.lines[line] = 0;
@@ -1921,7 +1923,9 @@ namespace md
 	{
 		for(auto line = _offset >> g_lineShift; line <= (_offset + _size - 1) >> g_lineShift; ++line)
 		{
-			auto& blocks = _ram.blocks[line];
+			if(!_ram.lines[line])
+				continue;
+			auto& blocks = _ram.blocksForLine(line);
 			for(size_t i = 0; i < blocks.size();)
 			{
 				auto& block = *blocks[i];

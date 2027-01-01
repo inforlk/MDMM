@@ -1785,8 +1785,11 @@ namespace md
 					}
 				}
 			}
-			while(static_cast<double>(m_schedUcCyclesDone) / ucPerFrame < subTarget
-				&& m_schedUcCyclesDone < clampStop);
+			// runStop already accounts for floating-point rounding and the clamp.
+			// Retain the original comparison for the per-instruction fallback.
+			while(m_ucRun ? m_schedUcCyclesDone < runStop
+				: (static_cast<double>(m_schedUcCyclesDone) / ucPerFrame < subTarget
+					&& m_schedUcCyclesDone < clampStop));
 #if MD_TRANSPORT_DIAGNOSTICS
 			const auto diagnosticExecuted = m_schedUcCyclesDone - diagnosticStart;
 			score.executedCycles += diagnosticExecuted;

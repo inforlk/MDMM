@@ -89,11 +89,14 @@ namespace md
 		{
 			for(auto& ram : m_ram)
 			{
-				const auto offset = static_cast<size_t>(_data - ram.data);
-				if(_data < ram.data || offset >= ram.size)
+				const auto offset = reinterpret_cast<uintptr_t>(_data) - reinterpret_cast<uintptr_t>(ram.data);
+				if(offset >= ram.size)
 					continue;
-				if(ram.lines[offset >> g_lineShift] || ram.lines[(offset + _size - 1) >> g_lineShift])
-					invalidate(ram, static_cast<uint32_t>(offset), _size);
+				const auto remaining = ram.size - static_cast<uint32_t>(offset);
+				const auto size = _size < remaining ? _size : remaining;
+				if(size && (size > (1u << g_lineShift) || ram.lines[offset >> g_lineShift]
+					|| ram.lines[(offset + size - 1) >> g_lineShift]))
+					invalidate(ram, static_cast<uint32_t>(offset), size);
 				return;
 			}
 		}
@@ -134,7 +137,26 @@ namespace md
 			uint8_t* data = nullptr;
 			uint32_t size = 0;
 			std::vector<uint8_t> lines;		// not zero: a write to the line may change translated code
-			std::vector<std::vector<Block*>> blocks;	// per line
+			// Only translated regions need reverse links. Keep pages across flushes
+			// so recompiling the same code can reuse their vector capacities.
+			static constexpr size_t LinesPerPage = 64;
+			using BlockList = std::vector<Block*>;
+			using BlockPage = std::array<BlockList, LinesPerPage>;
+			std::vector<std::unique_ptr<BlockPage>> pages;
+
+			BlockList& blocksForInsert(const size_t _line)
+			{
+				auto& page = pages[_line / LinesPerPage];
+				if(!page)
+					page = std::make_unique<BlockPage>();
+				return (*page)[_line % LinesPerPage];
+			}
+
+			// Only for lines which already have translated code.
+			BlockList& blocksForLine(const size_t _line)
+			{
+				return (*pages[_line / LinesPerPage])[_line % LinesPerPage];
+			}
 		};
 		class Memory;
 		class Compiler;

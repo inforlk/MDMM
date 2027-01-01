@@ -419,7 +419,15 @@ target_link_libraries(mdRamBridgeTest PRIVATE mdLib Threads::Threads)
 add_test(NAME mdRamBridgeTest COMMAND mdRamBridgeTest)
 set_tests_properties(mdRamBridgeTest PROPERTIES LABELS "UnitTest;RAM")
 set_property(TARGET mdRamBridgeTest PROPERTY FOLDER "Elektron/test")
-add_dependencies(mdLibTest mdRamBridgeTest)
+add_dependencies(mdLibTest mdRamBridgeTest mdCpuJitTest)
+
+# Include these regressions when CI selects only the core or audio queue test.
+add_test(NAME mdCpuJitSmokeTest COMMAND mdCpuJitTest 128)
+set_tests_properties(mdCpuJitSmokeTest PROPERTIES LABELS "UnitTest;Timing" FIXTURES_SETUP MdJitSmoke)
+set_tests_properties(mdRamBridgeTest PROPERTIES FIXTURES_SETUP MdRamBridge)
+set_tests_properties(mdTrackOutputsTest PROPERTIES FIXTURES_SETUP MdTrackStorage)
+set_property(TEST mdLibTests APPEND PROPERTY FIXTURES_REQUIRED "MdRamBridge;MdTrackStorage;MdJitSmoke")
+set_property(TEST mdAudioQueueTest APPEND PROPERTY FIXTURES_REQUIRED MdTrackStorage)
 
 # md::RamBridge against MD 1.63 and MM 1.32b: panel-equivalent edits, playback, threaded edits.
 # Requires locally supplied ROMs; skips without them.
