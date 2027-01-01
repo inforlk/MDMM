@@ -39,6 +39,8 @@ namespace
 			params.customData = md::deviceCustomData(_model, _trackOutputs);
 			m_device = std::make_unique<md::Device>(params);
 			require(m_device->isValid(), "no valid device");
+			for(const auto& output : m_device->getHardware().getAudioOutputs())
+				require(output.capacity() >= 1024, "codec storage reserved before rendering");
 			require(m_device->getChannelCountOut() == g_original + (_trackOutputs ? 2 * md::trackCount(_model) : 0),
 				"wrong number of outputs");
 		}

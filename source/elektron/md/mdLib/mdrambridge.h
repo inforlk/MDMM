@@ -300,7 +300,8 @@ namespace md
 		// Emulation thread, once per block, with the running image's fingerprint. On another image queued edits are
 		// refused and nothing is read. With _ready false (firmware still booting, or a project state restore
 		// pending) queued edits are kept and nothing is published.
-		void service(RamBridgeMemory& _mem, uint64_t _firmware, bool _ready);
+		// _samples is the number of device-rate frames about to be rendered. Zero requests a full snapshot.
+		void service(RamBridgeMemory& _mem, uint64_t _firmware, bool _ready, uint32_t _samples = 0);
 
 		// The tracks' levels, measured by the hardware the device runs.
 		Meters& meters() { return m_meters; }
@@ -352,5 +353,9 @@ namespace md
 		RamPatternView m_view;
 		RamPatternView m_scratch;
 		bool m_hasView = false;
+		// Only the emulation thread accesses these; no additional synchronization is needed.
+		uint32_t m_viewFramesRemaining = 0;
+		int m_lastWatch = g_watchNone;
+		int m_lastPlayingPattern = -1;
 	};
 }

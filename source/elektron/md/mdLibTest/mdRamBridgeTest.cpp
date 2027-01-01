@@ -24,9 +24,10 @@ namespace
 	public:
 		// Up to the MD's internal SRAM, where its live tempo is.
 		FakeMemory() : m_bytes(0x1002000, 0) {}
-		uint8_t read8(const uint32_t _addr) override { return m_bytes.at(_addr); }
+		uint8_t read8(const uint32_t _addr) override { ++reads; return m_bytes.at(_addr); }
 		void write8(const uint32_t _addr, const uint8_t _value) override { m_bytes.at(_addr) = _value; }
 		std::vector<uint8_t> m_bytes;
+		uint64_t reads = 0;
 	};
 
 	// An empty pattern as the firmware leaves one: no trigs, no lock bits, every lock cell 0xff.
@@ -176,6 +177,62 @@ namespace
 		require(mem.read8(base + l.length) == 40 && mem.read8(0x2bda39) == 40 && mem.read8(0x2bda41) == 40
 			&& mem.read8(0x2bda49) == 40, "length 40 in the record and the copies");
 		require(bridge.setLength(mem, 7, 20) == Result::Ok && mem.read8(0x2bda39) == 40, "another pattern's length");
+	}
+
+	void testSnapshotCadence(const md::MachineModel model)
+	{
+		FakeMemory mem;
+		md::RamBridge bridge(model);
+		const auto& l = bridge.layout();
+		initPattern(mem, l, 0, 32);
+		initPattern(mem, l, 1, 32);
+		bridge.watchPattern(0);
+		md::RamPatternView view;
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && view.pattern == 0, "first snapshot immediate");
+		const auto first = view.block;
+		const auto reads = mem.reads;
+		for(int i = 0; i < 7; ++i)
+		{
+			bridge.service(mem, l.firmware, true, 64);
+			require(bridge.latestPattern(view) && view.block == first, "snapshot reused between refreshes");
+			require(bridge.latestPlay().block == first + i + 1, "transport still updated every block");
+		}
+		require(mem.reads - reads <= 7 * 5, "no full pattern reads between refreshes");
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && view.block == first + 8, "periodic refresh");
+
+		bridge.watchPattern(1);
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && view.pattern == 1, "watch change refreshes immediately");
+		md::RamEdit edit;
+		edit.kind = md::RamEdit::Kind::Trig;
+		edit.pattern = 1;
+		edit.track = 0;
+		edit.step = 3;
+		edit.on = true;
+		require(bridge.submit(edit), "queue edit");
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && (view.trigs[0] & (uint64_t{1} << 3)), "edit applied and published immediately");
+
+		const auto beforeBoot = view.block;
+		bridge.service(mem, l.firmware, false, 64);
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && view.block == beforeBoot + 1, "refresh after readiness changes");
+		bridge.watchPattern(md::RamBridge::g_watchNone);
+		bridge.service(mem, l.firmware, true, 64);
+		bridge.watchPattern(1);
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && view.block == beforeBoot + 3, "reopen refreshes immediately");
+
+		bridge.watchPattern(md::RamBridge::g_watchPlaying);
+		bridge.service(mem, l.firmware, true, 64);
+		mem.write8(l.livePattern, 1);
+		bridge.service(mem, l.firmware, true, 64);
+		require(bridge.latestPattern(view) && view.pattern == 1, "playing pattern change refreshes immediately");
+		const auto beforeLargeBlock = view.block;
+		bridge.service(mem, l.firmware, true, 1024);
+		require(bridge.latestPattern(view) && view.block == beforeLargeBlock + 1, "large block refreshes immediately");
 	}
 
 	void testQueue(const md::MachineModel _model)
@@ -599,6 +656,7 @@ int main()
 			testLockRows(model);
 			testLength(model);
 			testQueue(model);
+			testSnapshotCadence(model);
 			testFields(model);
 			testScale(model);
 			testFieldEdits(model);

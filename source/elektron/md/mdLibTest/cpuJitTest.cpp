@@ -455,6 +455,32 @@ int main(const int _argc, char** _argv)
 		return 1;
 	}
 
+	// The NOP and RTS land on opposite sides of a reverse-index page.
+	// Invalidate through a different alias, then rebuild and invalidate from
+	// the preceding page. The two addresses share the same physical RAM.
+	{
+		auto& jit = *Access::jit(*a);
+		constexpr uint32_t pc = g_code + 1022;
+		constexpr uint32_t alias = 0x20000000 + (pc - g_vectors);
+		for(const auto offset : {2u, 0u})
+		{
+			a->write16(pc, 0x4e71);
+			a->write16(pc + 2, 0x4e75);
+			if(!jit.state() || !md_cpu_jit_miss(jit.state(), a->getCpuState(), pc))
+			{
+				std::printf("could not compile page-boundary block\n");
+				return 1;
+			}
+			const auto before = jit.statistics().invalidated;
+			a->write16(alias + offset, 0x7001);
+			if(jit.statistics().invalidated != before + 1)
+			{
+				std::printf("alias write missed page-boundary block\n");
+				return 1;
+			}
+		}
+	}
+
 	uint64_t instructions = 0;
 	uint64_t blocks = 0;
 	uint64_t invalidated = 0;

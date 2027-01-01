@@ -942,7 +942,7 @@ namespace md
 			// firmware boots or a project state restore is pending, and are refused on any image but the mapped one.
 			MicrocontrollerRamBridgeMemory memory(m_hardware->getUC());
 			const bool booted = m_hardware->isFirmwareMidiReady() && !m_hardware->isProjectStateRestorePending();
-			m_ramBridge->service(memory, m_hardware->firmwareFingerprint(), booted);
+			m_ramBridge->service(memory, m_hardware->firmwareFingerprint(), booted, static_cast<uint32_t>(_samples));
 			m_bootPlay.advance(memory, m_hardware->firmwareFingerprint(), booted, static_cast<uint32_t>(_samples),
 				[this](const uint8_t _command, const uint8_t _argument)
 				{

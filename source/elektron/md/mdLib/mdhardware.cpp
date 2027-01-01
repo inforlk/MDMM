@@ -138,6 +138,13 @@ namespace md
 
 		if(!m_rom.isValid())
 			return;
+
+		// Reserve the usual host block capacity while preparing the machine, matching
+		// TrackOutputs' initial capacity. Leave the logical sizes unchanged; larger
+		// blocks can still grow the buffers on demand.
+		for(auto& output : m_audioOutputs)
+			output.reserve(1024);
+
 		m_uc.setMidiTransmitTap([this](const uint8_t _byte)
 		{
 			m_midiSysexTransfer.observeTransmitByte(_byte);
@@ -1778,8 +1785,11 @@ namespace md
 					}
 				}
 			}
-			while(static_cast<double>(m_schedUcCyclesDone) / ucPerFrame < subTarget
-				&& m_schedUcCyclesDone < clampStop);
+			// runStop already accounts for floating-point rounding and the clamp.
+			// Retain the original comparison for the per-instruction fallback.
+			while(m_ucRun ? m_schedUcCyclesDone < runStop
+				: (static_cast<double>(m_schedUcCyclesDone) / ucPerFrame < subTarget
+					&& m_schedUcCyclesDone < clampStop));
 #if MD_TRANSPORT_DIAGNOSTICS
 			const auto diagnosticExecuted = m_schedUcCyclesDone - diagnosticStart;
 			score.executedCycles += diagnosticExecuted;

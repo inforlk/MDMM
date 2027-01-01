@@ -1,6 +1,7 @@
 #include "mdtrackoutputs.h"
 
 #include <algorithm>
+#include <cassert>
 #include <utility>
 
 namespace md
@@ -9,10 +10,19 @@ namespace md
 	{
 		// A block is stored before the machine plays it, by up to three blocks, and read after the host's block
 		constexpr uint32_t g_aheadFrames = 512;
+
+		uint32_t blockShift(uint32_t _frames)
+		{
+			assert(_frames && !(_frames & (_frames - 1)));
+			uint32_t shift = 0;
+			for(; _frames > 1; _frames >>= 1)
+				++shift;
+			return shift;
+		}
 	}
 
 	TrackOutputs::TrackOutputs(const uint32_t _tracks, const uint32_t _blockFrames)
-		: m_tracks(_tracks), m_blockFrames(_blockFrames)
+		: m_tracks(_tracks), m_blockFrames(_blockFrames), m_blockShift(blockShift(_blockFrames))
 	{
 		reserve(1024);
 	}
@@ -56,11 +66,13 @@ namespace md
 		float* _left, float* _right) const
 	{
 		// The block that starts at or before the frame is in the place of the frame or in the one before
+		const auto* const trackEntries = m_entries.data() + static_cast<size_t>(_track) * m_blocks;
+		const auto blockMask = m_blocks - 1;
 		const auto find = [&](const uint32_t _frame) -> const Entry*
 		{
 			for(const auto start : {_frame, _frame - m_blockFrames})
 			{
-				const auto& entry = m_entries[blockIndex(_track, start)];
+				const auto& entry = trackEntries[(start >> m_blockShift) & blockMask];
 				if(entry.used && _frame - entry.frame < m_blockFrames)
 					return &entry;
 			}
