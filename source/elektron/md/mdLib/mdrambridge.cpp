@@ -944,15 +944,18 @@ namespace md
 		}
 	}
 
-	void RamBridge::service(RamBridgeMemory& _mem, const uint64_t _firmware, const bool _ready)
+	void RamBridge::service(RamBridgeMemory& _mem, const uint64_t _firmware, const bool _ready, const uint32_t _samples)
 	{
 		const bool available = _firmware == m_layout.firmware;
 		m_available.store(available, std::memory_order_relaxed);
+		if(!available || !_ready)
+			m_viewFramesRemaining = 0;
 		if(!_ready && available)
 			return;
 
 		auto head = m_head.load(std::memory_order_relaxed);
 		const auto tail = m_tail.load(std::memory_order_acquire);
+		const bool hadEdits = head != tail;
 		for(; head != tail; ++head)
 		{
 			const auto result = available ? apply(_mem, m_queue[head % g_queueSize]) : RamEditResult::WrongFirmware;
@@ -971,7 +974,23 @@ namespace md
 
 		const auto watch = m_watch.load(std::memory_order_relaxed);
 		if(watch == g_watchNone)
+		{
+			m_viewFramesRemaining = 0;
+			m_lastWatch = watch;
 			return;
+		}
+
+		// The panel reads full snapshots at approximately 60 Hz. At the device's 44.1 kHz
+		// rate, 512 frames is about 12 ms. Keep transport and edits at audio-block
+		// resolution, but avoid decoding the entire pattern and kit on tiny host blocks.
+		constexpr uint32_t viewInterval = 512;
+		if(_samples && _samples < viewInterval && !hadEdits && watch == m_lastWatch && play.pattern == m_lastPlayingPattern
+			&& m_viewFramesRemaining)
+		{
+			m_viewFramesRemaining -= std::min(m_viewFramesRemaining, _samples);
+			return;
+		}
+		m_viewFramesRemaining = 0;
 		readPattern(_mem, watch == g_watchPlaying ? play.pattern : watch, m_scratch);
 		readKit(_mem, m_scratch.kit);
 		m_scratch.mutes = readMutes(_mem);
@@ -983,6 +1002,9 @@ namespace md
 			m_view = m_scratch;
 			m_hasView = true;
 			m_viewMutex.unlock();
+			m_lastWatch = watch;
+			m_lastPlayingPattern = play.pattern;
+			m_viewFramesRemaining = viewInterval - std::min(viewInterval, _samples);
 		}
 	}
 
