@@ -289,17 +289,18 @@ namespace md
 			++link.droppedBursts;
 		}
 		auto& burst = link.arriving[(link.arrivingFirst + link.arrivingCount) % MmBlockLink::MaxBursts];
-		burst.count = 0;
 		const auto& memory = dsp.memory();
 		auto address = dma.getDSR(channel);
+		auto* out = burst.words.data();
 		for(uint32_t l = 0; l < lines; ++l)
 		{
-			for(uint32_t w = 0; w < lineWords; ++w)
-			{
-				burst.words[burst.count++] = memory.get(area, address);
-				address = (address + (w + 1 < lineWords ? 1 : lineStep)) & 0xffffff;
-			}
+			// The DMA offset applies only after the final word of each line.
+			*out++ = memory.get(area, address);
+			for(uint32_t w = 1; w < lineWords; ++w)
+				*out++ = memory.get(area, (address + w) & 0xffffff);
+			address = (address + lineWords - 1 + lineStep) & 0xffffff;
 		}
+		burst.count = wordCount;
 
 		// The channel is armed as on the serial path. ESSI0 is not clocked, so no request reaches it until this
 		// runs it to its end.
