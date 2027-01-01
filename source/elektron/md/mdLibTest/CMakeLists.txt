@@ -277,6 +277,15 @@ set_tests_properties(mdAudioFirmwareTest PROPERTIES
 
 set_property(TARGET mdAudioFirmwareTest PROPERTY FOLDER "Elektron/test")
 
+# Standalone track storage, including wrap and capacity changes, without firmware.
+add_executable(mdTrackOutputsTest mdTrackOutputsTest.cpp)
+target_link_libraries(mdTrackOutputsTest PRIVATE mdLib)
+add_test(NAME mdTrackOutputsTest COMMAND mdTrackOutputsTest)
+set_tests_properties(mdTrackOutputsTest PROPERTIES LABELS "UnitTest;AudioIo")
+set_property(TARGET mdTrackOutputsTest PROPERTY FOLDER "Elektron/test")
+add_dependencies(mdLibTest mdTrackOutputsTest)
+add_dependencies(mdAudioQueueTest mdTrackOutputsTest)
+
 # The optional track outputs against the machine's own mix
 add_executable(mdTrackOutputsFirmwareTest mdTrackOutputsFirmwareTest.cpp)
 target_link_libraries(mdTrackOutputsFirmwareTest PRIVATE mdLib)

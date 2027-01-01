@@ -138,6 +138,13 @@ namespace md
 
 		if(!m_rom.isValid())
 			return;
+
+		// Reserve the usual host block capacity while preparing the machine, matching
+		// TrackOutputs' initial capacity. Leave the logical sizes unchanged; larger
+		// blocks can still grow the buffers on demand.
+		for(auto& output : m_audioOutputs)
+			output.reserve(1024);
+
 		m_uc.setMidiTransmitTap([this](const uint8_t _byte)
 		{
 			m_midiSysexTransfer.observeTransmitByte(_byte);

@@ -53,11 +53,12 @@ namespace md
 
 		size_t blockIndex(const uint32_t _track, const uint32_t _frame) const
 		{
-			return static_cast<size_t>(_track) * m_blocks + (_frame / m_blockFrames) % m_blocks;
+			return static_cast<size_t>(_track) * m_blocks + ((_frame >> m_blockShift) & (m_blocks - 1));
 		}
 
 		const uint32_t m_tracks;
 		const uint32_t m_blockFrames;
+		const uint32_t m_blockShift;
 		uint32_t m_blocks = 0;			// per track, a power of two
 		std::vector<Entry> m_entries;	// per track and block
 		std::vector<float> m_samples;	// per track and block: left, then right
